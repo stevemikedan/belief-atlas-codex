@@ -15,12 +15,14 @@ import { ExplorePage } from "./pages/ExplorePage";
 import { HomePage } from "./pages/HomePage";
 import { EditNodePage } from "./pages/EditNodePage";
 import { LoginPage } from "./pages/LoginPage";
+import { ModerationPage } from "./pages/ModerationPage";
 import { NodeDetailPage } from "./pages/NodeDetailPage";
 import { PageDetailPage } from "./pages/PageDetailPage";
 import { PostDetailPage } from "./pages/PostDetailPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { SearchPage } from "./pages/SearchPage";
 import { SystemDetailPage } from "./pages/SystemDetailPage";
+import { SystemDashboardPage } from "./pages/SystemDashboardPage";
 import { SystemsPage } from "./pages/SystemsPage";
 
 export function App() {
@@ -90,7 +92,7 @@ export function App() {
           path="/dashboard/systems/:systemId"
           element={
             <AuthGate mode="protected">
-              <PlaceholderPage title="System Dashboard" description="System-scoped editorial controls are scaffolded for a later pass." />
+              <SystemDashboardPage />
             </AuthGate>
           }
         />
@@ -98,7 +100,7 @@ export function App() {
           path="/dashboard/moderation"
           element={
             <AuthGate mode="protected">
-              <PlaceholderPage title="Moderation" description="Reports and moderation actions will be wired to backend tables later." />
+              <ModerationPage />
             </AuthGate>
           }
         />

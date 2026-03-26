@@ -197,3 +197,21 @@ export const createLinkSchema = z.object({
 });
 
 export type CreateLinkInput = z.infer<typeof createLinkSchema>;
+
+export const createReportSchema = z.object({
+  targetType: z.enum(["post", "page", "node", "community"]),
+  targetId: z.string().min(2).max(120),
+  reasonCode: z.enum(["spam", "abuse", "misinformation", "copyright", "other"]),
+  details: z.string().trim().max(500),
+});
+
+export type CreateReportInput = z.infer<typeof createReportSchema>;
+
+export const updateReportStatusSchema = z.object({
+  reportId: z.string().uuid(),
+  status: z.enum(["triaged", "resolved", "dismissed"]),
+  actionType: z.enum(["warn", "hide", "remove", "restore", "escalate"]),
+  reason: z.string().trim().min(4).max(240),
+});
+
+export type UpdateReportStatusInput = z.infer<typeof updateReportStatusSchema>;

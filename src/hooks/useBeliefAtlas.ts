@@ -140,6 +140,34 @@ export const useCreateLink = () => {
   });
 };
 
+export const useReports = () =>
+  useQuery({
+    queryKey: ["reports"],
+    queryFn: api.getReports,
+  });
+
+export const useCreateReport = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: api.createReport,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["reports"] });
+    },
+  });
+};
+
+export const useUpdateReportStatus = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: api.updateReportStatus,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["reports"] });
+    },
+  });
+};
+
 export const useCreatePost = () => {
   const queryClient = useQueryClient();
 

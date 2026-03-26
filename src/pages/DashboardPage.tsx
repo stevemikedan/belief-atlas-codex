@@ -50,6 +50,11 @@ export function DashboardPage() {
           <Link to="/create/node" className="button button-secondary">
             Create a node
           </Link>
+          {me.data.user.platformRole === "admin" ? (
+            <Link to="/dashboard/moderation" className="button button-secondary">
+              Moderation queue
+            </Link>
+          ) : null}
         </div>
       </div>
 
@@ -62,7 +67,7 @@ export function DashboardPage() {
           {stewardedSystems.length ? (
             <div className="stack">
               {stewardedSystems.map((system) => (
-                <Link key={system.id} to={`/systems/${system.slug}`} className="list-link">
+                <Link key={system.id} to={`/dashboard/systems/${system.id}`} className="list-link">
                   <div>
                     <strong>{system.name}</strong>
                     <p className="muted">{system.subtitle}</p>

@@ -312,6 +312,52 @@ describe("Belief Atlas API", () => {
     expect(detailResponse.body.data.title).toBe("New Community Thread");
   });
 
+  it("creates a report and allows an admin to resolve it", async () => {
+    const reporterResponse = await request(createApp()).post("/api/v1/auth/register").send({
+      email: "reporter@example.com",
+      password: "strongpass1",
+      handle: "reporter",
+      displayName: "Reporter",
+    });
+
+    const reportResponse = await request(createApp())
+      .post("/api/v1/reports")
+      .set("x-session-token", reporterResponse.body.data.token)
+      .send({
+        targetType: "post",
+        targetId: "post-1",
+        reasonCode: "misinformation",
+        details: "This post makes unsupported canonical claims.",
+      });
+
+    expect(reportResponse.status).toBe(201);
+    expect(reportResponse.body.data.report.status).toBe("open");
+
+    const adminLogin = await request(createApp()).post("/api/v1/auth/login").send({
+      email: "admin@beliefatlas.local",
+      password: "development-only",
+    });
+
+    const listResponse = await request(createApp())
+      .get("/api/v1/reports")
+      .set("x-session-token", adminLogin.body.data.token);
+
+    expect(listResponse.status).toBe(200);
+    expect(listResponse.body.data.length).toBeGreaterThan(0);
+
+    const actionResponse = await request(createApp())
+      .post(`/api/v1/reports/${reportResponse.body.data.report.id}/actions`)
+      .set("x-session-token", adminLogin.body.data.token)
+      .send({
+        status: "resolved",
+        actionType: "remove",
+        reason: "Handled in moderation review",
+      });
+
+    expect(actionResponse.status).toBe(200);
+    expect(actionResponse.body.data.report.status).toBe("resolved");
+  });
+
   it("registers, logs in, and returns the current session user", async () => {
     const registerResponse = await request(createApp()).post("/api/v1/auth/register").send({
       email: "newuser@example.com",

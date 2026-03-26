@@ -1,4 +1,5 @@
 import type {
+  CreateReportInput,
   CreateLinkInput,
   CreateNodeInput,
   CreatePageInput,
@@ -6,6 +7,7 @@ import type {
   CreateSystemInput,
   LoginInput,
   RegisterInput,
+  UpdateReportStatusInput,
   UpdateNodeInput,
   UpdatePageInput,
 } from "./validation";
@@ -149,6 +151,21 @@ export const api = {
         relationship: string;
       };
     }>(`/api/v1/nodes/${input.sourceNodeId}/links`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  createReport: (input: CreateReportInput) =>
+    mutate<{
+      report: ModerationReport;
+    }>("/api/v1/reports", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  getReports: () => request<ModerationReport[]>("/api/v1/reports"),
+  updateReportStatus: (input: UpdateReportStatusInput) =>
+    mutate<{
+      report: ModerationReport;
+    }>(`/api/v1/reports/${input.reportId}/actions`, {
       method: "POST",
       body: JSON.stringify(input),
     }),
@@ -341,4 +358,15 @@ export type AtlasSummary = {
     signal: string;
     provenance: string;
   }[];
+};
+
+export type ModerationReport = {
+  id: string;
+  targetType: string;
+  targetId: string;
+  reasonCode: string;
+  details: string | null;
+  status: string;
+  reporterDisplayName: string;
+  createdAt: string;
 };

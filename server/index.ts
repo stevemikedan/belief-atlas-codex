@@ -8,19 +8,23 @@ import {
   createPostSchema,
   createNodeSchema,
   createPageSchema,
+  createReportSchema,
   createSystemSchema,
   createLinkSchema,
   updateNodeSchema,
   updatePageSchema,
+  updateReportStatusSchema,
 } from "../src/lib/validation";
 import { createAuthService } from "./auth-service";
 import { createContentService, getContentServiceMode } from "./content-service";
+import { createModerationService } from "./moderation-service";
 
 export function createApp() {
   loadEnvironment();
   const app = express();
   const contentService = createContentService();
   const authService = createAuthService();
+  const moderationService = createModerationService();
   const contentMode = getContentServiceMode();
 
   app.use(cors());
@@ -469,6 +473,102 @@ export function createApp() {
 
       return res.json({ data: post });
     });
+  });
+
+  app.post("/api/v1/reports", async (req, res) => {
+    const me = await getAuthenticatedUser(req, res, authService);
+    if (!me) {
+      return;
+    }
+
+    const parsed = createReportSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "Invalid report payload.",
+          details: parsed.error.flatten(),
+        },
+      });
+    }
+
+    const data = await moderationService.createReport({
+      ...parsed.data,
+      reporterId: me.user.id,
+    });
+    return res.status(201).json({ data });
+  });
+
+  app.get("/api/v1/reports", async (req, res) => {
+    const me = await getAuthenticatedUser(req, res, authService);
+    if (!me) {
+      return;
+    }
+
+    if (me.user.platformRole !== "admin") {
+      return res.status(403).json({
+        error: {
+          code: "FORBIDDEN",
+          message: "Admin access required.",
+          details: {},
+        },
+      });
+    }
+
+    const data = await moderationService.listReports(String(req.query.status ?? "") || undefined);
+    return res.json({ data, meta: { total: data.length } });
+  });
+
+  app.post("/api/v1/reports/:id/actions", async (req, res) => {
+    const me = await getAuthenticatedUser(req, res, authService);
+    if (!me) {
+      return;
+    }
+
+    if (me.user.platformRole !== "admin") {
+      return res.status(403).json({
+        error: {
+          code: "FORBIDDEN",
+          message: "Admin access required.",
+          details: {},
+        },
+      });
+    }
+
+    const parsed = updateReportStatusSchema.safeParse({
+      ...req.body,
+      reportId: req.params.id,
+    });
+
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "Invalid moderation action payload.",
+          details: parsed.error.flatten(),
+        },
+      });
+    }
+
+    try {
+      const data = await moderationService.updateReportStatus({
+        ...parsed.data,
+        performedBy: me.user.id,
+      });
+      return res.json({ data });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to update report.";
+      const code = message.includes("not found") ? "NOT_FOUND" : "INTERNAL_ERROR";
+      const status = code === "NOT_FOUND" ? 404 : 500;
+
+      return res.status(status).json({
+        error: {
+          code,
+          message,
+          details: {},
+        },
+      });
+    }
   });
 
   app.get("/api/v1/search", (req, res) => {

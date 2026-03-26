@@ -1,34 +1,99 @@
+import { FormEvent, useState } from "react";
 import { useParams } from "react-router-dom";
 import { EmptyState, ErrorState, LoadingState } from "../components/QueryStates";
-import { usePost } from "../hooks/useBeliefAtlas";
+import { useCreateReport, useMe, usePost } from "../hooks/useBeliefAtlas";
 
 export function PostDetailPage() {
   const { postId = "" } = useParams();
   const post = usePost(postId);
+  const me = useMe();
+  const createReport = useCreateReport();
   const data = post.data;
+  const [reasonCode, setReasonCode] = useState("misinformation");
+  const [details, setDetails] = useState("");
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   if (post.isLoading) {
     return <LoadingState title="Loading post" description="Fetching thread detail and comments." />;
   }
 
   if (post.isError || !data) {
-    return <ErrorState title="Post could not load" description="That thread is missing or unavailable right now." />;
+    return (
+      <ErrorState
+        title="Post could not load"
+        description="That thread is missing or unavailable right now."
+      />
+    );
+  }
+
+  const postData = data;
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    setSubmitError(null);
+
+    try {
+      await createReport.mutateAsync({
+        targetType: "post",
+        targetId: postData.id,
+        reasonCode: reasonCode as "spam" | "abuse" | "misinformation" | "copyright" | "other",
+        details,
+      });
+      setDetails("");
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : "Unable to submit report.");
+    }
   }
 
   return (
     <section className="stack-lg">
       <article className="panel stack">
-        <span className="eyebrow">{data.postType}</span>
-        <h1>{data.title}</h1>
+        <span className="eyebrow">{postData.postType}</span>
+        <h1>{postData.title}</h1>
         <p className="muted">
-          {data.author} • {data.community.title}
+          {postData.author} | {postData.community.title}
         </p>
-        <p>{data.body}</p>
+        <p>{postData.body}</p>
       </article>
 
-      {data.comments.length ? (
+      {me.data ? (
+        <form className="panel stack" onSubmit={onSubmit}>
+          <span className="eyebrow">Report Post</span>
+          <label className="field">
+            <span>Reason</span>
+            <select
+              aria-label="Report Reason"
+              value={reasonCode}
+              onChange={(event) => setReasonCode(event.target.value)}
+            >
+              <option value="misinformation">Misinformation</option>
+              <option value="spam">Spam</option>
+              <option value="abuse">Abuse</option>
+              <option value="copyright">Copyright</option>
+              <option value="other">Other</option>
+            </select>
+          </label>
+          <label className="field">
+            <span>Details</span>
+            <textarea
+              aria-label="Report Details"
+              rows={3}
+              value={details}
+              onChange={(event) => setDetails(event.target.value)}
+            />
+          </label>
+          {submitError ? <div className="field-error-banner">{submitError}</div> : null}
+          <div className="hero-actions">
+            <button type="submit" className="button button-secondary" disabled={createReport.isPending}>
+              {createReport.isPending ? "Submitting..." : "Submit report"}
+            </button>
+          </div>
+        </form>
+      ) : null}
+
+      {postData.comments.length ? (
         <div className="stack">
-          {data.comments.map((comment) => (
+          {postData.comments.map((comment) => (
             <article key={comment.id} className="card">
               <div className="card-header">
                 <strong>{comment.author}</strong>
