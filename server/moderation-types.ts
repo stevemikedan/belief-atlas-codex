@@ -24,5 +24,5 @@ export interface ModerationService {
     actionType: "warn" | "hide" | "remove" | "restore" | "escalate";
     reason: string;
     performedBy: string;
-  }): Promise<{ report: ReportRecord }>;
+  }): Promise<{ report: ReportRecord; notifyUserId: string | null }>;
 }

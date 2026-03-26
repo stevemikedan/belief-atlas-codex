@@ -157,6 +157,20 @@ export const useCreateReport = () => {
   });
 };
 
+export const useCreateComment = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: api.createComment,
+    onSuccess: async (data) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["post", data.comment.postId] }),
+        queryClient.invalidateQueries({ queryKey: ["notifications"] }),
+      ]);
+    },
+  });
+};
+
 export const useUpdateReportStatus = () => {
   const queryClient = useQueryClient();
 
@@ -164,6 +178,23 @@ export const useUpdateReportStatus = () => {
     mutationFn: api.updateReportStatus,
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["reports"] });
+    },
+  });
+};
+
+export const useNotifications = () =>
+  useQuery({
+    queryKey: ["notifications"],
+    queryFn: api.getNotifications,
+  });
+
+export const useMarkNotificationsRead = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: api.markNotificationsRead,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["notifications"] });
     },
   });
 };

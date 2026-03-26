@@ -3,6 +3,7 @@ import express from "express";
 import { fileURLToPath } from "node:url";
 import { loadEnvironment } from "../db/env";
 import {
+  createCommentSchema,
   loginSchema,
   registerSchema,
   createPostSchema,
@@ -18,6 +19,7 @@ import {
 import { createAuthService } from "./auth-service";
 import { createContentService, getContentServiceMode } from "./content-service";
 import { createModerationService } from "./moderation-service";
+import { createNotificationService } from "./notification-service";
 
 export function createApp() {
   loadEnvironment();
@@ -25,6 +27,7 @@ export function createApp() {
   const contentService = createContentService();
   const authService = createAuthService();
   const moderationService = createModerationService();
+  const notificationService = createNotificationService();
   const contentMode = getContentServiceMode();
 
   app.use(cors());
@@ -475,6 +478,54 @@ export function createApp() {
     });
   });
 
+  app.post("/api/v1/posts/:postId/comments", async (req, res) => {
+    const me = await getAuthenticatedUser(req, res, authService);
+    if (!me) {
+      return;
+    }
+
+    const parsed = createCommentSchema.safeParse({
+      ...req.body,
+      postId: req.params.postId,
+    });
+
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "Invalid comment payload.",
+          details: parsed.error.flatten(),
+        },
+      });
+    }
+
+    try {
+      const data = await contentService.createComment(parsed.data, me.user.id);
+      if (data.notifyUserId) {
+        await notificationService.createNotification({
+          userId: data.notifyUserId,
+          notificationType: "reply",
+          entityType: "post",
+          entityId: parsed.data.postId,
+          message: `${me.profile.displayName} replied to your post.`,
+        });
+      }
+      return res.status(201).json({ data: { comment: data.comment } });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to create comment.";
+      const code = message.includes("not found") ? "NOT_FOUND" : "INTERNAL_ERROR";
+      const status = code === "NOT_FOUND" ? 404 : 500;
+
+      return res.status(status).json({
+        error: {
+          code,
+          message,
+          details: {},
+        },
+      });
+    }
+  });
+
   app.post("/api/v1/reports", async (req, res) => {
     const me = await getAuthenticatedUser(req, res, authService);
     if (!me) {
@@ -555,6 +606,15 @@ export function createApp() {
         ...parsed.data,
         performedBy: me.user.id,
       });
+      if (data.notifyUserId) {
+        await notificationService.createNotification({
+          userId: data.notifyUserId,
+          notificationType: "moderation_notice",
+          entityType: data.report.targetType,
+          entityId: data.report.targetId,
+          message: `Your report on ${data.report.targetType} was marked ${data.report.status}.`,
+        });
+      }
       return res.json({ data });
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unable to update report.";
@@ -569,6 +629,26 @@ export function createApp() {
         },
       });
     }
+  });
+
+  app.get("/api/v1/notifications", async (req, res) => {
+    const me = await getAuthenticatedUser(req, res, authService);
+    if (!me) {
+      return;
+    }
+
+    const data = await notificationService.listNotifications(me.user.id);
+    return res.json({ data, meta: { total: data.length } });
+  });
+
+  app.post("/api/v1/notifications/read-all", async (req, res) => {
+    const me = await getAuthenticatedUser(req, res, authService);
+    if (!me) {
+      return;
+    }
+
+    const data = await notificationService.markAllRead(me.user.id);
+    return res.json({ data });
   });
 
   app.get("/api/v1/search", (req, res) => {

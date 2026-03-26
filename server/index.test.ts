@@ -66,14 +66,15 @@ describe("Belief Atlas API", () => {
   });
 
   it("creates a system from a valid payload", async () => {
-    const registerResponse = await request(createApp()).post("/api/v1/auth/register").send({
+    const app = createApp();
+    const registerResponse = await request(app).post("/api/v1/auth/register").send({
       email: "creator@example.com",
       password: "strongpass1",
       handle: "creator",
       displayName: "Creator",
     });
 
-    const response = await request(createApp())
+    const response = await request(app)
       .post("/api/v1/systems")
       .set("x-session-token", registerResponse.body.data.token)
       .send({
@@ -356,6 +357,31 @@ describe("Belief Atlas API", () => {
 
     expect(actionResponse.status).toBe(200);
     expect(actionResponse.body.data.report.status).toBe("resolved");
+  });
+
+  it("creates a comment on a post and exposes it in the thread", async () => {
+    const app = createApp();
+    const registerResponse = await request(createApp()).post("/api/v1/auth/register").send({
+      email: "commenter@example.com",
+      password: "strongpass1",
+      handle: "commenter",
+      displayName: "Commenter",
+    });
+
+    const token = registerResponse.body.data.token;
+    const commentResponse = await request(app)
+      .post("/api/v1/posts/post-1/comments")
+      .set("x-session-token", token)
+      .send({
+        body: "This is a useful follow-up reply on the thread.",
+      });
+
+    expect(commentResponse.status).toBe(201);
+    expect(commentResponse.body.data.comment.body).toContain("follow-up");
+
+    const detailResponse = await request(app).get("/api/v1/posts/post-1");
+    expect(detailResponse.status).toBe(200);
+    expect(detailResponse.body.data.comments.length).toBeGreaterThan(0);
   });
 
   it("registers, logs in, and returns the current session user", async () => {

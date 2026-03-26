@@ -46,7 +46,7 @@ function createMockModerationService(): ModerationService {
       }
 
       report.status = input.status;
-      return { report };
+      return { report, notifyUserId: null };
     },
   };
 }
@@ -166,6 +166,7 @@ function createDatabaseModerationService(): ModerationService {
           reporterDisplayName: reporter?.displayName ?? "Unknown reporter",
           createdAt: updated[0].createdAt.toISOString().slice(0, 10),
         },
+        notifyUserId: updated[0].reporterId,
       };
     },
   };

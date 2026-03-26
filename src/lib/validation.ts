@@ -215,3 +215,10 @@ export const updateReportStatusSchema = z.object({
 });
 
 export type UpdateReportStatusInput = z.infer<typeof updateReportStatusSchema>;
+
+export const createCommentSchema = z.object({
+  postId: z.string().min(2).max(120),
+  body: z.string().trim().min(3).max(5000),
+});
+
+export type CreateCommentInput = z.infer<typeof createCommentSchema>;

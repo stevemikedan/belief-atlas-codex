@@ -39,6 +39,9 @@ export function AppShell() {
             <NavLink to="/create/system" className="nav-link">
               Create
             </NavLink>
+            <NavLink to="/notifications" className="nav-link">
+              Notifications
+            </NavLink>
             <NavLink to="/dashboard" className="nav-link">
               {me.data.profile.displayName}
             </NavLink>

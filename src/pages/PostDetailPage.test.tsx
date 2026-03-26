@@ -5,8 +5,9 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { PostDetailPage } from "./PostDetailPage";
 
 describe("PostDetailPage", () => {
-  it("submits a report for the current post", async () => {
+  it("submits a report for the current post and posts a reply", async () => {
     const user = userEvent.setup();
+    let comments = [] as { id: string; parentCommentId: string | null; author: string; body: string }[];
 
     global.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
@@ -40,10 +41,34 @@ describe("PostDetailPage", () => {
               postType: "discussion",
               author: "Anika",
               community: { slug: "alt-theism-forum", title: "Alt-Theism Forum" },
-              comments: [],
+              comments,
             },
           }),
           { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+
+      if (url.endsWith("/api/v1/posts/post-1/comments") && init?.method === "POST") {
+        comments = [
+          {
+            id: "comment-1",
+            parentCommentId: null,
+            author: "User",
+            body: "Needs moderation review",
+          },
+        ];
+        return new Response(
+          JSON.stringify({
+            data: {
+              comment: {
+                id: "comment-1",
+                postId: "post-1",
+                author: "User",
+                body: "Needs moderation review",
+              },
+            },
+          }),
+          { status: 201, headers: { "Content-Type": "application/json" } },
         );
       }
 
@@ -93,5 +118,9 @@ describe("PostDetailPage", () => {
       "/api/v1/reports",
       expect.objectContaining({ method: "POST" }),
     );
+
+    await user.type(screen.getByLabelText("Comment Body"), "Needs moderation review");
+    await user.click(screen.getByRole("button", { name: /post reply/i }));
+    expect(await screen.findByText("Needs moderation review")).toBeInTheDocument();
   });
 });

@@ -1,4 +1,5 @@
 import type {
+  CreateCommentInput,
   CreateReportInput,
   CreateLinkInput,
   CreateNodeInput,
@@ -161,6 +162,13 @@ export const api = {
       method: "POST",
       body: JSON.stringify(input),
     }),
+  createComment: (input: CreateCommentInput) =>
+    mutate<{
+      comment: { id: string; postId: string; author: string; body: string };
+    }>(`/api/v1/posts/${input.postId}/comments`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
   getReports: () => request<ModerationReport[]>("/api/v1/reports"),
   updateReportStatus: (input: UpdateReportStatusInput) =>
     mutate<{
@@ -168,6 +176,12 @@ export const api = {
     }>(`/api/v1/reports/${input.reportId}/actions`, {
       method: "POST",
       body: JSON.stringify(input),
+    }),
+  getNotifications: () => request<NotificationItem[]>("/api/v1/notifications"),
+  markNotificationsRead: () =>
+    mutate<{ updated: number }>("/api/v1/notifications/read-all", {
+      method: "POST",
+      body: JSON.stringify({}),
     }),
   createPost: (input: CreatePostInput) =>
     mutate<{
@@ -329,6 +343,7 @@ export type PostDetail = {
   };
   comments: {
     id: string;
+    parentCommentId: string | null;
     author: string;
     body: string;
   }[];
@@ -368,5 +383,15 @@ export type ModerationReport = {
   details: string | null;
   status: string;
   reporterDisplayName: string;
+  createdAt: string;
+};
+
+export type NotificationItem = {
+  id: string;
+  notificationType: string;
+  entityType: string | null;
+  entityId: string | null;
+  message: string;
+  readAt: string | null;
   createdAt: string;
 };

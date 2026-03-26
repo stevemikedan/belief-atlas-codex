@@ -17,6 +17,7 @@ import { EditNodePage } from "./pages/EditNodePage";
 import { LoginPage } from "./pages/LoginPage";
 import { ModerationPage } from "./pages/ModerationPage";
 import { NodeDetailPage } from "./pages/NodeDetailPage";
+import { NotificationsPage } from "./pages/NotificationsPage";
 import { PageDetailPage } from "./pages/PageDetailPage";
 import { PostDetailPage } from "./pages/PostDetailPage";
 import { RegisterPage } from "./pages/RegisterPage";
@@ -148,7 +149,7 @@ export function App() {
           path="/notifications"
           element={
             <AuthGate mode="protected">
-              <PlaceholderPage title="Notifications" description="Notification feeds will arrive with user-specific data wiring." />
+              <NotificationsPage />
             </AuthGate>
           }
         />

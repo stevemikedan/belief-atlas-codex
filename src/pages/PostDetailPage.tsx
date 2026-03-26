@@ -1,16 +1,18 @@
 import { FormEvent, useState } from "react";
 import { useParams } from "react-router-dom";
 import { EmptyState, ErrorState, LoadingState } from "../components/QueryStates";
-import { useCreateReport, useMe, usePost } from "../hooks/useBeliefAtlas";
+import { useCreateComment, useCreateReport, useMe, usePost } from "../hooks/useBeliefAtlas";
 
 export function PostDetailPage() {
   const { postId = "" } = useParams();
   const post = usePost(postId);
   const me = useMe();
   const createReport = useCreateReport();
+  const createComment = useCreateComment();
   const data = post.data;
   const [reasonCode, setReasonCode] = useState("misinformation");
   const [details, setDetails] = useState("");
+  const [commentBody, setCommentBody] = useState("");
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   if (post.isLoading) {
@@ -28,7 +30,7 @@ export function PostDetailPage() {
 
   const postData = data;
 
-  async function onSubmit(event: FormEvent) {
+  async function onReportSubmit(event: FormEvent) {
     event.preventDefault();
     setSubmitError(null);
 
@@ -45,6 +47,22 @@ export function PostDetailPage() {
     }
   }
 
+  async function onCommentSubmit(event: FormEvent) {
+    event.preventDefault();
+    setSubmitError(null);
+
+    try {
+      await createComment.mutateAsync({
+        postId: postData.id,
+        body: commentBody,
+      });
+      setCommentBody("");
+      await post.refetch();
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : "Unable to add comment.");
+    }
+  }
+
   return (
     <section className="stack-lg">
       <article className="panel stack">
@@ -57,7 +75,28 @@ export function PostDetailPage() {
       </article>
 
       {me.data ? (
-        <form className="panel stack" onSubmit={onSubmit}>
+        <form className="panel stack" onSubmit={onCommentSubmit}>
+          <span className="eyebrow">Reply</span>
+          <label className="field">
+            <span>Comment</span>
+            <textarea
+              aria-label="Comment Body"
+              rows={4}
+              value={commentBody}
+              onChange={(event) => setCommentBody(event.target.value)}
+            />
+          </label>
+          {submitError ? <div className="field-error-banner">{submitError}</div> : null}
+          <div className="hero-actions">
+            <button type="submit" className="button button-primary" disabled={createComment.isPending}>
+              {createComment.isPending ? "Posting..." : "Post reply"}
+            </button>
+          </div>
+        </form>
+      ) : null}
+
+      {me.data ? (
+        <form className="panel stack" onSubmit={onReportSubmit}>
           <span className="eyebrow">Report Post</span>
           <label className="field">
             <span>Reason</span>
@@ -82,7 +121,6 @@ export function PostDetailPage() {
               onChange={(event) => setDetails(event.target.value)}
             />
           </label>
-          {submitError ? <div className="field-error-banner">{submitError}</div> : null}
           <div className="hero-actions">
             <button type="submit" className="button button-secondary" disabled={createReport.isPending}>
               {createReport.isPending ? "Submitting..." : "Submit report"}

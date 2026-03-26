@@ -226,6 +226,11 @@ export type CreatePostInput = {
     | "poll";
 };
 
+export type CreateCommentInput = {
+  postId: string;
+  body: string;
+};
+
 export type UpdatePageInput = {
   id: string;
   title: string;
@@ -303,12 +308,14 @@ export type PostDetailRecord = {
   body: string;
   postType: string;
   author: string;
+  authorUserId: string | null;
   community: {
     slug: string;
     title: string;
   };
   comments: {
     id: string;
+    parentCommentId: string | null;
     author: string;
     body: string;
   }[];
@@ -367,6 +374,15 @@ export interface ContentService {
       title: string;
       postType: string;
     };
+  }>;
+  createComment(input: CreateCommentInput, actorUserId: string): Promise<{
+    comment: {
+      id: string;
+      postId: string;
+      author: string;
+      body: string;
+    };
+    notifyUserId: string | null;
   }>;
   getSystemBySlug(slug: string): Promise<SystemDetailRecord | null>;
   getPageBySlug(slug: string): Promise<PageRecord | null>;

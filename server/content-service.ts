@@ -17,6 +17,7 @@ import {
 import { atlas, communities, nodes, pages, systems } from "./data";
 import type {
   CreateLinkInput,
+  CreateCommentInput,
   CommunityDetailRecord,
   CommunitySummaryRecord,
   ContentService,
@@ -49,6 +50,11 @@ export function getContentServiceMode() {
 }
 
 function createMockContentService(): ContentService {
+  const mockComments = new Map<
+    string,
+    { id: string; parentCommentId: string | null; author: string; body: string }[]
+  >();
+
   return {
     async listSystems() {
       return systems.map(toSystemSummary);
@@ -329,6 +335,29 @@ function createMockContentService(): ContentService {
         },
       };
     },
+    async createComment(input, _actorUserId) {
+      const community = communities.find((item) => item.posts.some((post) => post.id === input.postId));
+      const post = community?.posts.find((item) => item.id === input.postId);
+
+      if (!community || !post) {
+        throw new Error("Post not found.");
+      }
+
+      const comment = {
+        id: crypto.randomUUID(),
+        parentCommentId: null,
+        author: "Authenticated User",
+        body: input.body,
+      };
+      const existing = mockComments.get(input.postId) ?? [];
+      existing.unshift(comment);
+      mockComments.set(input.postId, existing);
+
+      return {
+        comment: { ...comment, postId: input.postId },
+        notifyUserId: post.author === "Belief Atlas Admin" ? "00000000-0000-4000-8000-000000000001" : null,
+      };
+    },
     async getSystemBySlug(slug) {
       return systems.find((item) => item.slug === slug) ?? null;
     },
@@ -358,11 +387,12 @@ function createMockContentService(): ContentService {
         body: post.excerpt,
         postType: "discussion",
         author: post.author,
+        authorUserId: post.author === "Belief Atlas Admin" ? "00000000-0000-4000-8000-000000000001" : null,
         community: {
           slug: community.slug,
           title: community.title,
         },
-        comments: [],
+        comments: mockComments.get(post.id) ?? [],
       };
     },
     async search(query) {
@@ -844,6 +874,43 @@ function createDatabaseContentService(): ContentService {
 
       return { post: inserted[0] };
     },
+    async createComment(input: CreateCommentInput, actorUserId: string) {
+      const post = await db.query.posts.findFirst({
+        where: eq(postsTable.id, input.postId),
+      });
+
+      if (!post) {
+        throw new Error("Post not found.");
+      }
+
+      const profile = await db.query.profiles.findFirst({
+        where: eq(profilesTable.userId, actorUserId),
+      });
+
+      const inserted = await db
+        .insert(commentsTable)
+        .values({
+          postId: input.postId,
+          authorId: actorUserId,
+          body: input.body,
+          status: "published",
+        })
+        .returning({
+          id: commentsTable.id,
+          postId: commentsTable.postId,
+          body: commentsTable.body,
+        });
+
+      return {
+        comment: {
+          id: inserted[0].id,
+          postId: inserted[0].postId,
+          author: profile?.displayName ?? "Unknown author",
+          body: inserted[0].body,
+        },
+        notifyUserId: post.authorId === actorUserId ? null : post.authorId,
+      };
+    },
     async getSystemBySlug(slug) {
       const system = await db.query.systems.findFirst({
         where: eq(systemsTable.slug, slug),
@@ -1169,12 +1236,14 @@ function createDatabaseContentService(): ContentService {
         body: post.body,
         postType: post.postType,
         author: "Belief Atlas Admin",
+        authorUserId: "00000000-0000-4000-8000-000000000001",
         community: {
           slug: community?.slug ?? "",
           title: community?.title ?? "",
         },
         comments: comments.map((item) => ({
           id: item.id,
+          parentCommentId: null,
           author: item.author,
           body: item.body,
         })),
