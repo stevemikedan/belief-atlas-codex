@@ -76,14 +76,19 @@ export type PageRecord = {
 
 export type NodeRecord = {
   id: string;
+  slug: string;
   title: string;
+  summary: string | null;
   body: string;
   nodeType: string;
   truthState: TruthState;
+  status: string;
   system: {
+    id: string;
     slug: string;
     name: string;
   };
+  revisions: RevisionRecord[];
   links: {
     id: string;
     title: string;
@@ -243,6 +248,48 @@ export type UpdatePageInput = {
   changeSummary: string;
 };
 
+export type UpdateNodeInput = {
+  id: string;
+  title: string;
+  summary: string;
+  body: string;
+  truthState:
+    | "canonical"
+    | "interpretive"
+    | "speculative"
+    | "contested"
+    | "deprecated"
+    | "comparative";
+  status:
+    | "draft"
+    | "submitted"
+    | "in_review"
+    | "approved"
+    | "published"
+    | "archived"
+    | "removed";
+  changeSummary: string;
+};
+
+export type CreateLinkInput = {
+  sourceNodeId: string;
+  targetNodeId: string;
+  relationship:
+    | "supports"
+    | "contradicts"
+    | "derives_from"
+    | "analogous_to"
+    | "expands_on"
+    | "depends_on"
+    | "part_of"
+    | "branch_of"
+    | "critiques"
+    | "influenced_by"
+    | "geographically_associated_with"
+    | "historically_associated_with";
+  rationale: string;
+};
+
 export type RevisionRecord = {
   id: string;
   editorDisplayName: string;
@@ -296,6 +343,22 @@ export interface ContentService {
       slug: string;
       status: string;
       truthState: string;
+    };
+  }>;
+  updateNode(input: UpdateNodeInput, actorUserId: string): Promise<{
+    node: {
+      id: string;
+      slug: string;
+      updatedAt: string;
+      revisionId: string;
+    };
+  }>;
+  createLink(input: CreateLinkInput, actorUserId: string): Promise<{
+    link: {
+      id: string;
+      sourceNodeId: string;
+      targetNodeId: string;
+      relationship: string;
     };
   }>;
   createPost(input: CreatePostInput, actorUserId: string): Promise<{

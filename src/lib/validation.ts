@@ -156,3 +156,44 @@ export const updatePageSchema = z.object({
 });
 
 export type UpdatePageInput = z.infer<typeof updatePageSchema>;
+
+export const updateNodeSchema = z.object({
+  id: z.string().uuid(),
+  title: z.string().trim().min(2).max(160),
+  summary: z.string().trim().max(500),
+  body: z.string().trim().min(20).max(20000),
+  truthState: z.enum([
+    "canonical",
+    "interpretive",
+    "speculative",
+    "contested",
+    "deprecated",
+    "comparative",
+  ]),
+  status: z.enum(["draft", "submitted", "in_review", "approved", "published", "archived", "removed"]),
+  changeSummary: z.string().trim().min(4).max(240),
+});
+
+export type UpdateNodeInput = z.infer<typeof updateNodeSchema>;
+
+export const createLinkSchema = z.object({
+  sourceNodeId: z.string().uuid(),
+  targetNodeId: z.string().uuid(),
+  relationship: z.enum([
+    "supports",
+    "contradicts",
+    "derives_from",
+    "analogous_to",
+    "expands_on",
+    "depends_on",
+    "part_of",
+    "branch_of",
+    "critiques",
+    "influenced_by",
+    "geographically_associated_with",
+    "historically_associated_with",
+  ]),
+  rationale: z.string().trim().max(500),
+});
+
+export type CreateLinkInput = z.infer<typeof createLinkSchema>;

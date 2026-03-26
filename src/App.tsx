@@ -13,6 +13,7 @@ import { DashboardPage } from "./pages/DashboardPage";
 import { EditPagePage } from "./pages/EditPagePage";
 import { ExplorePage } from "./pages/ExplorePage";
 import { HomePage } from "./pages/HomePage";
+import { EditNodePage } from "./pages/EditNodePage";
 import { LoginPage } from "./pages/LoginPage";
 import { NodeDetailPage } from "./pages/NodeDetailPage";
 import { PageDetailPage } from "./pages/PageDetailPage";
@@ -47,6 +48,14 @@ export function App() {
           }
         />
         <Route path="/nodes/:nodeId" element={<NodeDetailPage />} />
+        <Route
+          path="/nodes/:nodeId/edit"
+          element={
+            <AuthGate mode="protected">
+              <EditNodePage />
+            </AuthGate>
+          }
+        />
         <Route path="/atlas" element={<AtlasPage />} />
         <Route path="/compare" element={<ComparePage />} />
         <Route path="/communities" element={<CommunitiesPage />} />

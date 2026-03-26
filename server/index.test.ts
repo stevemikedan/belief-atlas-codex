@@ -62,6 +62,7 @@ describe("Belief Atlas API", () => {
     expect(response.status).toBe(200);
     expect(response.body.data.title).toBe("Recursive selfhood");
     expect(Array.isArray(response.body.data.links)).toBe(true);
+    expect(response.body.data.revisions.length).toBeGreaterThan(0);
   });
 
   it("creates a system from a valid payload", async () => {
@@ -215,6 +216,72 @@ describe("Belief Atlas API", () => {
     expect(detailResponse.body.data.revisions[0].changeSummary).toBe(
       "Clarified the opening overview framing",
     );
+  });
+
+  it("updates a node and appends a revision", async () => {
+    const registerResponse = await request(createApp()).post("/api/v1/auth/register").send({
+      email: "nodeeditor@example.com",
+      password: "strongpass1",
+      handle: "nodeeditor",
+      displayName: "Node Editor",
+    });
+
+    const token = registerResponse.body.data.token;
+    const updateResponse = await request(createApp())
+      .patch("/api/v1/nodes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
+      .set("x-session-token", token)
+      .send({
+        title: "Recursive selfhood revised",
+        summary: "A clearer account of recursive identity.",
+        body: "A concept describing the self as both observer and participant in belief formation, now revised with more explicit canonical framing.",
+        truthState: "canonical",
+        status: "published",
+        changeSummary: "Clarified the core selfhood definition",
+      });
+
+    expect(updateResponse.status).toBe(200);
+    expect(updateResponse.body.data.node.slug).toBe("recursive-selfhood");
+
+    const detailResponse = await request(createApp()).get(
+      "/api/v1/nodes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    );
+
+    expect(detailResponse.status).toBe(200);
+    expect(detailResponse.body.data.title).toBe("Recursive selfhood revised");
+    expect(detailResponse.body.data.revisions[0].changeSummary).toBe(
+      "Clarified the core selfhood definition",
+    );
+  });
+
+  it("creates a relationship between nodes", async () => {
+    const registerResponse = await request(createApp()).post("/api/v1/auth/register").send({
+      email: "linker@example.com",
+      password: "strongpass1",
+      handle: "linker",
+      displayName: "Linker",
+    });
+
+    const token = registerResponse.body.data.token;
+    const createResponse = await request(createApp())
+      .post("/api/v1/nodes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/links")
+      .set("x-session-token", token)
+      .send({
+        targetNodeId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+        relationship: "influenced_by",
+        rationale: "Cross-system comparison",
+      });
+
+    expect(createResponse.status).toBe(201);
+    expect(createResponse.body.data.link.relationship).toBe("influenced_by");
+
+    const detailResponse = await request(createApp()).get(
+      "/api/v1/nodes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    );
+
+    expect(detailResponse.status).toBe(200);
+    expect(
+      detailResponse.body.data.links.some((link: { relationship: string }) => link.relationship === "influenced_by"),
+    ).toBe(true);
   });
 
   it("creates a post in a community and exposes it by id", async () => {

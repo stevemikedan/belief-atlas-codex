@@ -9,6 +9,8 @@ import {
   createNodeSchema,
   createPageSchema,
   createSystemSchema,
+  createLinkSchema,
+  updateNodeSchema,
   updatePageSchema,
 } from "../src/lib/validation";
 import { createAuthService } from "./auth-service";
@@ -317,6 +319,84 @@ export function createApp() {
 
       return res.json({ data: node });
     });
+  });
+
+  app.patch("/api/v1/nodes/:id", async (req, res) => {
+    const me = await getAuthenticatedUser(req, res, authService);
+    if (!me) {
+      return;
+    }
+
+    const parsed = updateNodeSchema.safeParse({
+      ...req.body,
+      id: req.params.id,
+    });
+
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "Invalid node update payload.",
+          details: parsed.error.flatten(),
+        },
+      });
+    }
+
+    try {
+      const data = await contentService.updateNode(parsed.data, me.user.id);
+      return res.json({ data });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to update node.";
+      const code = message.includes("not found") ? "NOT_FOUND" : "INTERNAL_ERROR";
+      const status = code === "NOT_FOUND" ? 404 : 500;
+
+      return res.status(status).json({
+        error: {
+          code,
+          message,
+          details: {},
+        },
+      });
+    }
+  });
+
+  app.post("/api/v1/nodes/:id/links", async (req, res) => {
+    const me = await getAuthenticatedUser(req, res, authService);
+    if (!me) {
+      return;
+    }
+
+    const parsed = createLinkSchema.safeParse({
+      ...req.body,
+      sourceNodeId: req.params.id,
+    });
+
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "Invalid link payload.",
+          details: parsed.error.flatten(),
+        },
+      });
+    }
+
+    try {
+      const data = await contentService.createLink(parsed.data, me.user.id);
+      return res.status(201).json({ data });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to create link.";
+      const code = message.includes("not found") ? "NOT_FOUND" : "INTERNAL_ERROR";
+      const status = code === "NOT_FOUND" ? 404 : 500;
+
+      return res.status(status).json({
+        error: {
+          code,
+          message,
+          details: {},
+        },
+      });
+    }
   });
 
   app.get("/api/v1/communities", (_req, res) => {

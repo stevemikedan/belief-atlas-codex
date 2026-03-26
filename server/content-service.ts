@@ -16,6 +16,7 @@ import {
 } from "../db/schema";
 import { atlas, communities, nodes, pages, systems } from "./data";
 import type {
+  CreateLinkInput,
   CommunityDetailRecord,
   CommunitySummaryRecord,
   ContentService,
@@ -26,6 +27,7 @@ import type {
   NodeRecord,
   PageRecord,
   PostDetailRecord,
+  UpdateNodeInput,
   UpdatePageInput,
   SystemDetailRecord,
   SystemSummaryRecord,
@@ -206,16 +208,29 @@ function createMockContentService(): ContentService {
       }
 
       const id = crypto.randomUUID();
+      const today = new Date().toISOString().slice(0, 10);
       nodes.unshift({
         id,
+        slug: input.slug,
         title: input.title,
+        summary: input.summary,
         body: input.body,
         nodeType: input.nodeType,
         truthState: normalizeTruthState(input.truthState),
+        status: input.status,
         system: {
+          id: system.id,
           slug: system.slug,
           name: system.name,
         },
+        revisions: [
+          {
+            id: crypto.randomUUID(),
+            editorDisplayName: resolveMockEditorName(_actorUserId),
+            changeSummary: "Initial node draft",
+            createdAt: today,
+          },
+        ],
         links: [],
       });
 
@@ -235,6 +250,59 @@ function createMockContentService(): ContentService {
           slug: input.slug,
           status: input.status,
           truthState: input.truthState,
+        },
+      };
+    },
+    async updateNode(input, actorUserId) {
+      const node = nodes.find((item) => item.id === input.id);
+      if (!node) {
+        throw new Error("Node not found.");
+      }
+
+      const today = new Date().toISOString().slice(0, 10);
+      node.title = input.title;
+      node.summary = input.summary;
+      node.body = input.body;
+      node.truthState = normalizeTruthState(input.truthState);
+      node.status = input.status;
+      node.revisions.unshift({
+        id: crypto.randomUUID(),
+        editorDisplayName: resolveMockEditorName(actorUserId),
+        changeSummary: input.changeSummary,
+        createdAt: today,
+      });
+
+      return {
+        node: {
+          id: node.id,
+          slug: node.slug,
+          updatedAt: today,
+          revisionId: node.revisions[0].id,
+        },
+      };
+    },
+    async createLink(input, _actorUserId) {
+      const source = nodes.find((item) => item.id === input.sourceNodeId);
+      const target = nodes.find((item) => item.id === input.targetNodeId);
+
+      if (!source || !target) {
+        throw new Error("Node not found.");
+      }
+
+      const linkId = crypto.randomUUID();
+      source.links.unshift({
+        id: linkId,
+        title: target.title,
+        type: target.nodeType,
+        relationship: input.relationship,
+      });
+
+      return {
+        link: {
+          id: linkId,
+          sourceNodeId: source.id,
+          targetNodeId: target.id,
+          relationship: input.relationship,
         },
       };
     },
@@ -627,7 +695,127 @@ function createDatabaseContentService(): ContentService {
           truthState: nodesTable.truthState,
         });
 
-      return { node: inserted[0] };
+      const node = inserted[0];
+      const revisionInserted = await db
+        .insert(revisionsTable)
+        .values({
+          targetType: "node",
+          targetId: node.id,
+          editorId: actorUserId,
+          changeSummary: "Initial node draft",
+          bodySnapshot: input.body,
+          metadataSnapshot: {
+            title: input.title,
+            summary: input.summary,
+            truthState: input.truthState,
+            status: input.status,
+            nodeType: input.nodeType,
+          },
+        })
+        .returning({
+          id: revisionsTable.id,
+        });
+
+      await db
+        .update(nodesTable)
+        .set({
+          currentRevisionId: revisionInserted[0].id,
+        })
+        .where(eq(nodesTable.id, node.id));
+
+      return { node };
+    },
+    async updateNode(input: UpdateNodeInput, actorUserId: string) {
+      const node = await db.query.nodes.findFirst({
+        where: eq(nodesTable.id, input.id),
+      });
+
+      if (!node) {
+        throw new Error("Node not found.");
+      }
+
+      const revisionInserted = await db
+        .insert(revisionsTable)
+        .values({
+          targetType: "node",
+          targetId: node.id,
+          previousRevisionId: node.currentRevisionId,
+          editorId: actorUserId,
+          changeSummary: input.changeSummary,
+          bodySnapshot: input.body,
+          metadataSnapshot: {
+            title: input.title,
+            summary: input.summary,
+            truthState: input.truthState,
+            status: input.status,
+            nodeType: node.nodeType,
+          },
+        })
+        .returning({
+          id: revisionsTable.id,
+        });
+
+      const updated = await db
+        .update(nodesTable)
+        .set({
+          title: input.title,
+          summary: input.summary,
+          body: input.body,
+          truthState: input.truthState,
+          status: input.status,
+          updatedBy: actorUserId,
+          currentRevisionId: revisionInserted[0].id,
+          updatedAt: new Date(),
+        })
+        .where(eq(nodesTable.id, node.id))
+        .returning({
+          id: nodesTable.id,
+          slug: nodesTable.slug,
+          updatedAt: nodesTable.updatedAt,
+        });
+
+      return {
+        node: {
+          id: updated[0].id,
+          slug: updated[0].slug,
+          updatedAt: updated[0].updatedAt.toISOString().slice(0, 10),
+          revisionId: revisionInserted[0].id,
+        },
+      };
+    },
+    async createLink(input: CreateLinkInput, actorUserId: string) {
+      const [source, target] = await Promise.all([
+        db.query.nodes.findFirst({ where: eq(nodesTable.id, input.sourceNodeId) }),
+        db.query.nodes.findFirst({ where: eq(nodesTable.id, input.targetNodeId) }),
+      ]);
+
+      if (!source || !target) {
+        throw new Error("Node not found.");
+      }
+
+      const inserted = await db
+        .insert(linksTable)
+        .values({
+          sourceEntityType: "node",
+          sourceEntityId: input.sourceNodeId,
+          targetEntityType: "node",
+          targetEntityId: input.targetNodeId,
+          linkType: input.relationship,
+          rationale: input.rationale || null,
+          createdBy: actorUserId,
+        })
+        .returning({
+          id: linksTable.id,
+        });
+
+      return {
+        link: {
+          id: inserted[0].id,
+          sourceNodeId: input.sourceNodeId,
+          targetNodeId: input.targetNodeId,
+          relationship: input.relationship,
+        },
+      };
     },
     async createPost(input: CreatePostInput, actorUserId: string) {
       const community = await db.query.communities.findFirst({
@@ -823,7 +1011,7 @@ function createDatabaseContentService(): ContentService {
         return null;
       }
 
-      const [system, outgoingLinks] = await Promise.all([
+      const [system, outgoingLinks, revisions] = await Promise.all([
         db.query.systems.findFirst({
           where: eq(systemsTable.id, node.systemId),
         }),
@@ -835,6 +1023,18 @@ function createDatabaseContentService(): ContentService {
           })
           .from(linksTable)
           .where(and(eq(linksTable.sourceEntityType, "node"), eq(linksTable.sourceEntityId, id))),
+        db
+          .select({
+            id: revisionsTable.id,
+            changeSummary: revisionsTable.changeSummary,
+            createdAt: revisionsTable.createdAt,
+            editorDisplayName: profilesTable.displayName,
+          })
+          .from(revisionsTable)
+          .leftJoin(profilesTable, eq(profilesTable.userId, revisionsTable.editorId))
+          .where(and(eq(revisionsTable.targetType, "node"), eq(revisionsTable.targetId, node.id)))
+          .orderBy(desc(revisionsTable.createdAt))
+          .limit(10),
       ]);
 
       const targetNodeIds = outgoingLinks
@@ -855,14 +1055,24 @@ function createDatabaseContentService(): ContentService {
 
       return {
         id: node.id,
+        slug: node.slug,
         title: node.title,
+        summary: node.summary,
         body: node.body,
         nodeType: node.nodeType,
         truthState: normalizeTruthState(node.truthState),
+        status: node.status,
         system: {
+          id: system?.id ?? "",
           slug: system?.slug ?? "",
           name: system?.name ?? "",
         },
+        revisions: revisions.map((revision) => ({
+          id: revision.id,
+          editorDisplayName: revision.editorDisplayName ?? "Unknown editor",
+          changeSummary: revision.changeSummary ?? "Updated node",
+          createdAt: revision.createdAt.toISOString().slice(0, 10),
+        })),
         links: outgoingLinks.map((item) => {
           const target = linkedNodeMap.get(item.targetId);
 

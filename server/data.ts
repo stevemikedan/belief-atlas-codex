@@ -143,14 +143,26 @@ export const pages: PageRecord[] = [
 export const nodes: NodeRecord[] = [
   {
     id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    slug: "recursive-selfhood",
     title: "Recursive selfhood",
+    summary: "The self as both observer and participant in belief formation.",
     body: "A concept describing the self as both observer and participant in belief formation.",
     nodeType: "concept",
     truthState: "canonical",
+    status: "published",
     system: {
+      id: "11111111-1111-4111-8111-111111111111",
       slug: "alt-theism",
       name: "Alt-Theism"
     },
+    revisions: [
+      {
+        id: "rev-node-1",
+        editorDisplayName: "Belief Atlas Admin",
+        changeSummary: "Seeded canonical concept",
+        createdAt: "2026-03-26",
+      },
+    ],
     links: [
       { id: "link-1", title: "Ritual memory", type: "practice", relationship: "supports" },
       { id: "link-2", title: "Reciprocity", type: "principle", relationship: "analogous_to" }
@@ -158,14 +170,26 @@ export const nodes: NodeRecord[] = [
   },
   {
     id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+    slug: "reciprocity",
     title: "Reciprocity",
+    summary: "Mutual obligation as a constraint on legitimate power.",
     body: "A principle that mutual obligation constrains legitimate power in plural settings.",
     nodeType: "principle",
     truthState: "canonical",
+    status: "published",
     system: {
+      id: "22222222-2222-4222-8222-222222222222",
       slug: "civic-pluralism",
       name: "Civic Pluralism"
     },
+    revisions: [
+      {
+        id: "rev-node-2",
+        editorDisplayName: "Belief Atlas Admin",
+        changeSummary: "Seeded principle node",
+        createdAt: "2026-03-26",
+      },
+    ],
     links: [
       { id: "link-3", title: "Protected dissent", type: "claim", relationship: "depends_on" }
     ]

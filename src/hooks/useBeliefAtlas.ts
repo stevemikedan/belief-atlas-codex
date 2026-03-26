@@ -114,6 +114,32 @@ export const useCreateNode = () => {
   });
 };
 
+export const useUpdateNode = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: api.updateNode,
+    onSuccess: async (data) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["node", data.node.id] }),
+        queryClient.invalidateQueries({ queryKey: ["systems"] }),
+        queryClient.invalidateQueries({ queryKey: ["featured-systems"] }),
+      ]);
+    },
+  });
+};
+
+export const useCreateLink = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: api.createLink,
+    onSuccess: async (data) => {
+      await queryClient.invalidateQueries({ queryKey: ["node", data.link.sourceNodeId] });
+    },
+  });
+};
+
 export const useCreatePost = () => {
   const queryClient = useQueryClient();
 

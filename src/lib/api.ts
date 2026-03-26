@@ -1,10 +1,12 @@
 import type {
+  CreateLinkInput,
   CreateNodeInput,
   CreatePageInput,
   CreatePostInput,
   CreateSystemInput,
   LoginInput,
   RegisterInput,
+  UpdateNodeInput,
   UpdatePageInput,
 } from "./validation";
 import { getSessionToken } from "./session";
@@ -131,6 +133,25 @@ export const api = {
       method: "POST",
       body: JSON.stringify(input),
     }),
+  updateNode: (input: UpdateNodeInput) =>
+    mutate<{
+      node: { id: string; slug: string; updatedAt: string; revisionId: string };
+    }>(`/api/v1/nodes/${input.id}`, {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    }),
+  createLink: (input: CreateLinkInput) =>
+    mutate<{
+      link: {
+        id: string;
+        sourceNodeId: string;
+        targetNodeId: string;
+        relationship: string;
+      };
+    }>(`/api/v1/nodes/${input.sourceNodeId}/links`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
   createPost: (input: CreatePostInput) =>
     mutate<{
       post: { id: string; title: string; postType: string };
@@ -240,14 +261,24 @@ export type PageDetail = {
 
 export type NodeDetail = {
   id: string;
+  slug: string;
   title: string;
+  summary: string | null;
   body: string;
   nodeType: string;
   truthState: TruthState;
+  status: string;
   system: {
+    id: string;
     slug: string;
     name: string;
   };
+  revisions: {
+    id: string;
+    editorDisplayName: string;
+    changeSummary: string;
+    createdAt: string;
+  }[];
   links: LinkedItem[];
 };
 
