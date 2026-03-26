@@ -35,4 +35,30 @@ describe("Belief Atlas API", () => {
     expect(response.body.data.pages.length).toBeGreaterThan(0);
     expect(response.body.data.query).toBe("ritual");
   });
+
+  it("returns community detail with seeded posts", async () => {
+    const response = await request(createApp()).get("/api/v1/communities/alt-theism-forum");
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.slug).toBe("alt-theism-forum");
+    expect(response.body.data.posts.length).toBeGreaterThan(0);
+  });
+
+  it("returns page detail for a known page", async () => {
+    const response = await request(createApp()).get("/api/v1/pages/alt-theism-overview");
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.title).toContain("Alt-Theism");
+    expect(response.body.data.system.slug).toBe("alt-theism");
+  });
+
+  it("returns node detail for a known node", async () => {
+    const response = await request(createApp()).get(
+      "/api/v1/nodes/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.title).toBe("Recursive selfhood");
+    expect(Array.isArray(response.body.data.links)).toBe(true);
+  });
 });

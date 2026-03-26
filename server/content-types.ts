@@ -1,0 +1,142 @@
+export type TruthState =
+  | "canonical"
+  | "interpretive"
+  | "speculative"
+  | "contested"
+  | "deprecated"
+  | "comparative";
+
+export type SystemSummaryRecord = {
+  id: string;
+  slug: string;
+  name: string;
+  subtitle: string;
+  description: string;
+  systemType: string;
+  status: string;
+  visibility: string;
+  truthState: TruthState;
+  featuredNodeTitles: string[];
+};
+
+export type SystemDetailRecord = SystemSummaryRecord & {
+  canonicalSummary: string;
+  originStory: string;
+  governanceModel: string;
+  stats: {
+    pages: number;
+    nodes: number;
+    communities: number;
+    followers: number;
+  };
+  featuredPages: {
+    slug: string;
+    title: string;
+    pageType: string;
+    truthState: TruthState;
+  }[];
+  featuredNodes: {
+    id: string;
+    title: string;
+    nodeType: string;
+    truthState: TruthState;
+  }[];
+  debates: {
+    id: string;
+    title: string;
+    summary: string;
+  }[];
+  community: {
+    slug: string;
+    title: string;
+    postCount: number;
+  };
+  atlasSnapshot: {
+    label: string;
+    value: string;
+  }[];
+};
+
+export type PageRecord = {
+  slug: string;
+  title: string;
+  body: string;
+  pageType: string;
+  truthState: TruthState;
+  updatedAt: string;
+  system: {
+    slug: string;
+    name: string;
+  };
+};
+
+export type NodeRecord = {
+  id: string;
+  title: string;
+  body: string;
+  nodeType: string;
+  truthState: TruthState;
+  system: {
+    slug: string;
+    name: string;
+  };
+  links: {
+    id: string;
+    title: string;
+    type: string;
+    relationship: string;
+  }[];
+};
+
+export type CommunitySummaryRecord = {
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  scope: string;
+  postCount: number;
+};
+
+export type CommunityDetailRecord = CommunitySummaryRecord & {
+  posts: {
+    id: string;
+    title: string;
+    excerpt: string;
+    author: string;
+  }[];
+};
+
+export type AtlasSummaryRecord = {
+  highlights: {
+    region: string;
+    signal: string;
+    provenance: string;
+  }[];
+};
+
+export interface ContentService {
+  listSystems(): Promise<SystemSummaryRecord[]>;
+  listFeaturedSystems(): Promise<{ systems: SystemSummaryRecord[] }>;
+  getSystemBySlug(slug: string): Promise<SystemDetailRecord | null>;
+  getPageBySlug(slug: string): Promise<PageRecord | null>;
+  getNodeById(id: string): Promise<NodeRecord | null>;
+  listCommunities(): Promise<CommunitySummaryRecord[]>;
+  getCommunityBySlug(slug: string): Promise<CommunityDetailRecord | null>;
+  search(query: string): Promise<{
+    query: string;
+    systems: SystemSummaryRecord[];
+    pages: { slug: string; title: string }[];
+    nodes: { id: string; title: string }[];
+    communities: CommunitySummaryRecord[];
+  }>;
+  compare(left: string, right: string): Promise<{
+    left?: SystemSummaryRecord;
+    right?: SystemSummaryRecord;
+    dimensions: {
+      label: string;
+      left: string;
+      right: string;
+    }[];
+  }>;
+  getAtlasSummary(): Promise<AtlasSummaryRecord>;
+}

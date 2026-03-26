@@ -1,62 +1,14 @@
-type TruthState =
-  | "canonical"
-  | "interpretive"
-  | "speculative"
-  | "contested"
-  | "deprecated"
-  | "comparative";
+import type {
+  AtlasSummaryRecord,
+  CommunityDetailRecord,
+  NodeRecord,
+  PageRecord,
+  SystemDetailRecord,
+} from "./content-types";
 
-export type SystemRecord = {
-  id: string;
-  slug: string;
-  name: string;
-  subtitle: string;
-  description: string;
-  systemType: string;
-  status: string;
-  visibility: string;
-  truthState: TruthState;
-  canonicalSummary: string;
-  originStory: string;
-  governanceModel: string;
-  featuredNodeTitles: string[];
-  stats: {
-    pages: number;
-    nodes: number;
-    communities: number;
-    followers: number;
-  };
-  featuredPages: {
-    slug: string;
-    title: string;
-    pageType: string;
-    truthState: TruthState;
-  }[];
-  featuredNodes: {
-    id: string;
-    title: string;
-    nodeType: string;
-    truthState: TruthState;
-  }[];
-  debates: {
-    id: string;
-    title: string;
-    summary: string;
-  }[];
-  community: {
-    slug: string;
-    title: string;
-    postCount: number;
-  };
-  atlasSnapshot: {
-    label: string;
-    value: string;
-  }[];
-};
-
-export const systems: SystemRecord[] = [
+export const systems: SystemDetailRecord[] = [
   {
-    id: "sys-alt-theism",
+    id: "11111111-1111-1111-1111-111111111111",
     slug: "alt-theism",
     name: "Alt-Theism",
     subtitle: "A recursive spiritual framework",
@@ -80,8 +32,8 @@ export const systems: SystemRecord[] = [
       { slug: "alt-theism-doctrine", title: "Doctrine", pageType: "doctrine", truthState: "interpretive" }
     ],
     featuredNodes: [
-      { id: "node-recursive-selfhood", title: "Recursive selfhood", nodeType: "concept", truthState: "canonical" },
-      { id: "node-ritual-memory", title: "Ritual memory", nodeType: "practice", truthState: "interpretive" }
+      { id: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", title: "Recursive selfhood", nodeType: "concept", truthState: "canonical" },
+      { id: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", title: "Ritual memory", nodeType: "practice", truthState: "interpretive" }
     ],
     debates: [
       { id: "debate-1", title: "Does ritual create truth or reveal it?", summary: "Core debate on whether ritual has generative or descriptive authority." }
@@ -97,7 +49,7 @@ export const systems: SystemRecord[] = [
     ]
   },
   {
-    id: "sys-civic-pluralism",
+    id: "22222222-2222-2222-2222-222222222222",
     slug: "civic-pluralism",
     name: "Civic Pluralism",
     subtitle: "A public ethics of overlap and coexistence",
@@ -121,8 +73,8 @@ export const systems: SystemRecord[] = [
       { slug: "civic-pluralism-faq", title: "FAQ", pageType: "faq", truthState: "interpretive" }
     ],
     featuredNodes: [
-      { id: "node-reciprocity", title: "Reciprocity", nodeType: "principle", truthState: "canonical" },
-      { id: "node-protected-dissent", title: "Protected dissent", nodeType: "claim", truthState: "contested" }
+      { id: "cccccccc-cccc-cccc-cccc-cccccccccccc", title: "Reciprocity", nodeType: "principle", truthState: "canonical" },
+      { id: "dddddddd-dddd-dddd-dddd-dddddddddddd", title: "Protected dissent", nodeType: "claim", truthState: "contested" }
     ],
     debates: [
       { id: "debate-2", title: "Can pluralism defend itself without becoming coercive?", summary: "Debate on limits of tolerance and civic enforcement." }
@@ -139,7 +91,7 @@ export const systems: SystemRecord[] = [
   }
 ];
 
-export const pages = [
+export const pages: PageRecord[] = [
   {
     slug: "alt-theism-overview",
     title: "Alt-Theism Overview",
@@ -166,9 +118,9 @@ export const pages = [
   }
 ];
 
-export const nodes = [
+export const nodes: NodeRecord[] = [
   {
-    id: "node-recursive-selfhood",
+    id: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
     title: "Recursive selfhood",
     body: "A concept describing the self as both observer and participant in belief formation.",
     nodeType: "concept",
@@ -183,7 +135,7 @@ export const nodes = [
     ]
   },
   {
-    id: "node-reciprocity",
+    id: "cccccccc-cccc-cccc-cccc-cccccccccccc",
     title: "Reciprocity",
     body: "A principle that mutual obligation constrains legitimate power in plural settings.",
     nodeType: "principle",
@@ -198,9 +150,9 @@ export const nodes = [
   }
 ];
 
-export const communities = [
+export const communities: CommunityDetailRecord[] = [
   {
-    id: "community-1",
+    id: "33333333-3333-3333-3333-333333333333",
     slug: "alt-theism-forum",
     title: "Alt-Theism Forum",
     description: "Discussion around practice, canon revisions, and branch interpretation.",
@@ -212,7 +164,7 @@ export const communities = [
     ]
   },
   {
-    id: "community-2",
+    id: "44444444-4444-4444-4444-444444444444",
     slug: "civic-pluralism-hall",
     title: "Civic Pluralism Hall",
     description: "Debates and comparative discussion around public ethics and institutions.",
@@ -224,7 +176,7 @@ export const communities = [
   }
 ];
 
-export const atlas = {
+export const atlas: AtlasSummaryRecord = {
   highlights: [
     {
       region: "North America",
