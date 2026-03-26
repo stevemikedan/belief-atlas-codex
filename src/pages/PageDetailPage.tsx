@@ -1,4 +1,4 @@
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { ErrorState, LoadingState } from "../components/QueryStates";
 import { TruthStateBadge } from "../components/TruthStateBadge";
 import { usePage } from "../hooks/useBeliefAtlas";
@@ -27,18 +27,37 @@ export function PageDetailPage() {
   }
 
   return (
-    <article className="panel stack page-prose">
-      <div className="section-heading">
-        <div>
-          <span className="eyebrow">{data.pageType}</span>
-          <h1>{data.title}</h1>
+    <div className="content-grid">
+      <article className="panel stack page-prose">
+        <div className="section-heading">
+          <div>
+            <span className="eyebrow">{data.pageType}</span>
+            <h1>{data.title}</h1>
+          </div>
+          <TruthStateBadge truthState={data.truthState} />
         </div>
-        <TruthStateBadge truthState={data.truthState} />
-      </div>
-      <p className="muted">
-        {data.system.name} • Updated {data.updatedAt}
-      </p>
-      <p>{data.body}</p>
-    </article>
+        <p className="muted">
+          {data.system.name} | {data.status} | Updated {data.updatedAt}
+        </p>
+        <div className="hero-actions">
+          <Link to={`/pages/${data.slug}/edit`} className="button button-secondary">
+            Edit page
+          </Link>
+        </div>
+        <p>{data.body}</p>
+      </article>
+
+      <aside className="panel stack">
+        <span className="eyebrow">Revision History</span>
+        {data.revisions.map((revision) => (
+          <div key={revision.id} className="revision-item">
+            <strong>{revision.changeSummary}</strong>
+            <span className="muted">
+              {revision.editorDisplayName} | {revision.createdAt}
+            </span>
+          </div>
+        ))}
+      </aside>
+    </div>
   );
 }

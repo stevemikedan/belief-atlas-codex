@@ -58,16 +58,20 @@ export type SystemDetailRecord = SystemSummaryRecord & {
 };
 
 export type PageRecord = {
+  id: string;
   slug: string;
   title: string;
   body: string;
   pageType: string;
   truthState: TruthState;
+  status: string;
   updatedAt: string;
   system: {
+    id: string;
     slug: string;
     name: string;
   };
+  revisions: RevisionRecord[];
 };
 
 export type NodeRecord = {
@@ -217,6 +221,35 @@ export type CreatePostInput = {
     | "poll";
 };
 
+export type UpdatePageInput = {
+  id: string;
+  title: string;
+  body: string;
+  truthState:
+    | "canonical"
+    | "interpretive"
+    | "speculative"
+    | "contested"
+    | "deprecated"
+    | "comparative";
+  status:
+    | "draft"
+    | "submitted"
+    | "in_review"
+    | "approved"
+    | "published"
+    | "archived"
+    | "removed";
+  changeSummary: string;
+};
+
+export type RevisionRecord = {
+  id: string;
+  editorDisplayName: string;
+  changeSummary: string;
+  createdAt: string;
+};
+
 export type PostDetailRecord = {
   id: string;
   title: string;
@@ -247,6 +280,14 @@ export interface ContentService {
       slug: string;
       status: string;
       truthState: string;
+    };
+  }>;
+  updatePage(input: UpdatePageInput, actorUserId: string): Promise<{
+    page: {
+      id: string;
+      slug: string;
+      updatedAt: string;
+      revisionId: string;
     };
   }>;
   createNode(input: CreateNodeInput, actorUserId: string): Promise<{

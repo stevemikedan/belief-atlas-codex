@@ -85,6 +85,21 @@ export const useCreatePage = () => {
   });
 };
 
+export const useUpdatePage = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: api.updatePage,
+    onSuccess: async (data) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["page", data.page.slug] }),
+        queryClient.invalidateQueries({ queryKey: ["systems"] }),
+        queryClient.invalidateQueries({ queryKey: ["featured-systems"] }),
+      ]);
+    },
+  });
+};
+
 export const useCreateNode = () => {
   const queryClient = useQueryClient();
 

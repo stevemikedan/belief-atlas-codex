@@ -5,6 +5,7 @@ import type {
   CreateSystemInput,
   LoginInput,
   RegisterInput,
+  UpdatePageInput,
 } from "./validation";
 import { getSessionToken } from "./session";
 
@@ -116,6 +117,13 @@ export const api = {
       method: "POST",
       body: JSON.stringify(input),
     }),
+  updatePage: (input: UpdatePageInput) =>
+    mutate<{
+      page: { id: string; slug: string; updatedAt: string; revisionId: string };
+    }>(`/api/v1/pages/${input.id}`, {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    }),
   createNode: (input: CreateNodeInput) =>
     mutate<{
       node: { id: string; slug: string; status: string; truthState: string };
@@ -209,16 +217,25 @@ export type SystemDetail = SystemSummary & {
 };
 
 export type PageDetail = {
+  id: string;
   slug: string;
   title: string;
   body: string;
   pageType: string;
   truthState: TruthState;
+  status: string;
   updatedAt: string;
   system: {
+    id: string;
     slug: string;
     name: string;
   };
+  revisions: {
+    id: string;
+    editorDisplayName: string;
+    changeSummary: string;
+    createdAt: string;
+  }[];
 };
 
 export type NodeDetail = {

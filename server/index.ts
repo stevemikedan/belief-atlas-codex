@@ -9,6 +9,7 @@ import {
   createNodeSchema,
   createPageSchema,
   createSystemSchema,
+  updatePageSchema,
 } from "../src/lib/validation";
 import { createAuthService } from "./auth-service";
 import { createContentService, getContentServiceMode } from "./content-service";
@@ -265,6 +266,45 @@ export function createApp() {
 
       return res.json({ data: page });
     });
+  });
+
+  app.patch("/api/v1/pages/:id", async (req, res) => {
+    const me = await getAuthenticatedUser(req, res, authService);
+    if (!me) {
+      return;
+    }
+
+    const parsed = updatePageSchema.safeParse({
+      ...req.body,
+      id: req.params.id,
+    });
+
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "Invalid page update payload.",
+          details: parsed.error.flatten(),
+        },
+      });
+    }
+
+    try {
+      const data = await contentService.updatePage(parsed.data, me.user.id);
+      return res.json({ data });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to update page.";
+      const code = message.includes("not found") ? "NOT_FOUND" : "INTERNAL_ERROR";
+      const status = code === "NOT_FOUND" ? 404 : 500;
+
+      return res.status(status).json({
+        error: {
+          code,
+          message,
+          details: {},
+        },
+      });
+    }
   });
 
   app.get("/api/v1/nodes/:id", (req, res) => {

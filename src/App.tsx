@@ -10,6 +10,7 @@ import { CreatePagePage } from "./pages/CreatePagePage";
 import { ComparePage } from "./pages/ComparePage";
 import { CreateSystemPage } from "./pages/CreateSystemPage";
 import { DashboardPage } from "./pages/DashboardPage";
+import { EditPagePage } from "./pages/EditPagePage";
 import { ExplorePage } from "./pages/ExplorePage";
 import { HomePage } from "./pages/HomePage";
 import { LoginPage } from "./pages/LoginPage";
@@ -37,6 +38,14 @@ export function App() {
         <Route path="/systems/:systemSlug/atlas" element={<SystemDetailPage section="atlas" />} />
         <Route path="/systems/:systemSlug/community" element={<SystemDetailPage section="community" />} />
         <Route path="/pages/:pageSlug" element={<PageDetailPage />} />
+        <Route
+          path="/pages/:pageSlug/edit"
+          element={
+            <AuthGate mode="protected">
+              <EditPagePage />
+            </AuthGate>
+          }
+        />
         <Route path="/nodes/:nodeId" element={<NodeDetailPage />} />
         <Route path="/atlas" element={<AtlasPage />} />
         <Route path="/compare" element={<ComparePage />} />

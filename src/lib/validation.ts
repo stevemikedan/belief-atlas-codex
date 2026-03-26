@@ -138,3 +138,21 @@ export const createPostSchema = z.object({
 });
 
 export type CreatePostInput = z.infer<typeof createPostSchema>;
+
+export const updatePageSchema = z.object({
+  id: z.string().uuid(),
+  title: z.string().trim().min(2).max(160),
+  body: z.string().trim().min(20).max(20000),
+  truthState: z.enum([
+    "canonical",
+    "interpretive",
+    "speculative",
+    "contested",
+    "deprecated",
+    "comparative",
+  ]),
+  status: z.enum(["draft", "submitted", "in_review", "approved", "published", "archived", "removed"]),
+  changeSummary: z.string().trim().min(4).max(240),
+});
+
+export type UpdatePageInput = z.infer<typeof updatePageSchema>;

@@ -51,6 +51,7 @@ describe("Belief Atlas API", () => {
     expect(response.status).toBe(200);
     expect(response.body.data.title).toContain("Alt-Theism");
     expect(response.body.data.system.slug).toBe("alt-theism");
+    expect(response.body.data.revisions.length).toBeGreaterThan(0);
   });
 
   it("returns node detail for a known node", async () => {
@@ -182,6 +183,38 @@ describe("Belief Atlas API", () => {
 
     expect(response.status).toBe(201);
     expect(response.body.data.node.slug).toBe("ritual-memory");
+  });
+
+  it("updates a page and appends a revision", async () => {
+    const registerResponse = await request(createApp()).post("/api/v1/auth/register").send({
+      email: "editor@example.com",
+      password: "strongpass1",
+      handle: "editor",
+      displayName: "Editor",
+    });
+
+    const token = registerResponse.body.data.token;
+    const updateResponse = await request(createApp())
+      .patch("/api/v1/pages/55555555-5555-4555-8555-555555555555")
+      .set("x-session-token", token)
+      .send({
+        title: "Alt-Theism Overview Revised",
+        body: "Alt-Theism begins with the claim that beliefs form navigable structures rather than isolated propositions. This revision adds clearer editorial framing for canon readers.",
+        truthState: "canonical",
+        status: "published",
+        changeSummary: "Clarified the opening overview framing",
+      });
+
+    expect(updateResponse.status).toBe(200);
+    expect(updateResponse.body.data.page.slug).toBe("alt-theism-overview");
+
+    const detailResponse = await request(createApp()).get("/api/v1/pages/alt-theism-overview");
+
+    expect(detailResponse.status).toBe(200);
+    expect(detailResponse.body.data.title).toBe("Alt-Theism Overview Revised");
+    expect(detailResponse.body.data.revisions[0].changeSummary).toBe(
+      "Clarified the opening overview framing",
+    );
   });
 
   it("creates a post in a community and exposes it by id", async () => {

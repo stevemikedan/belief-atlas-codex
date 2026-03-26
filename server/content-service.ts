@@ -9,6 +9,8 @@ import {
   nodes as nodesTable,
   pages as pagesTable,
   posts as postsTable,
+  profiles as profilesTable,
+  revisions as revisionsTable,
   systems as systemsTable,
   systemMemberships as systemMembershipsTable,
 } from "../db/schema";
@@ -24,6 +26,7 @@ import type {
   NodeRecord,
   PageRecord,
   PostDetailRecord,
+  UpdatePageInput,
   SystemDetailRecord,
   SystemSummaryRecord,
 } from "./content-types";
@@ -116,17 +119,29 @@ function createMockContentService(): ContentService {
       }
 
       const id = crypto.randomUUID();
+      const today = new Date().toISOString().slice(0, 10);
       pages.unshift({
+        id,
         slug: input.slug,
         title: input.title,
         body: input.body,
         pageType: input.pageType,
         truthState: normalizeTruthState(input.truthState),
-        updatedAt: new Date().toISOString().slice(0, 10),
+        status: input.status,
+        updatedAt: today,
         system: {
+          id: system.id,
           slug: system.slug,
           name: system.name,
         },
+        revisions: [
+          {
+            id: crypto.randomUUID(),
+            editorDisplayName: resolveMockEditorName(_actorUserId),
+            changeSummary: "Initial page draft",
+            createdAt: today,
+          },
+        ],
       });
 
       system.stats.pages += 1;
@@ -144,6 +159,34 @@ function createMockContentService(): ContentService {
           slug: input.slug,
           status: input.status,
           truthState: input.truthState,
+        },
+      };
+    },
+    async updatePage(input, actorUserId) {
+      const page = pages.find((item) => item.id === input.id);
+      if (!page) {
+        throw new Error("Page not found.");
+      }
+
+      const today = new Date().toISOString().slice(0, 10);
+      page.title = input.title;
+      page.body = input.body;
+      page.truthState = normalizeTruthState(input.truthState);
+      page.status = input.status;
+      page.updatedAt = today;
+      page.revisions.unshift({
+        id: crypto.randomUUID(),
+        editorDisplayName: resolveMockEditorName(actorUserId),
+        changeSummary: input.changeSummary,
+        createdAt: today,
+      });
+
+      return {
+        page: {
+          id: page.id,
+          slug: page.slug,
+          updatedAt: page.updatedAt,
+          revisionId: page.revisions[0].id,
         },
       };
     },
@@ -469,7 +512,90 @@ function createDatabaseContentService(): ContentService {
           truthState: pagesTable.truthState,
         });
 
-      return { page: inserted[0] };
+      const page = inserted[0];
+      const revisionInserted = await db
+        .insert(revisionsTable)
+        .values({
+          targetType: "page",
+          targetId: page.id,
+          editorId: actorUserId,
+          changeSummary: "Initial page draft",
+          bodySnapshot: input.body,
+          metadataSnapshot: {
+            title: input.title,
+            truthState: input.truthState,
+            status: input.status,
+            pageType: input.pageType,
+          },
+        })
+        .returning({
+          id: revisionsTable.id,
+        });
+
+      await db
+        .update(pagesTable)
+        .set({
+          currentRevisionId: revisionInserted[0].id,
+        })
+        .where(eq(pagesTable.id, page.id));
+
+      return { page };
+    },
+    async updatePage(input: UpdatePageInput, actorUserId: string) {
+      const page = await db.query.pages.findFirst({
+        where: eq(pagesTable.id, input.id),
+      });
+
+      if (!page) {
+        throw new Error("Page not found.");
+      }
+
+      const revisionInserted = await db
+        .insert(revisionsTable)
+        .values({
+          targetType: "page",
+          targetId: page.id,
+          previousRevisionId: page.currentRevisionId,
+          editorId: actorUserId,
+          changeSummary: input.changeSummary,
+          bodySnapshot: input.body,
+          metadataSnapshot: {
+            title: input.title,
+            truthState: input.truthState,
+            status: input.status,
+            pageType: page.pageType,
+          },
+        })
+        .returning({
+          id: revisionsTable.id,
+        });
+
+      const updated = await db
+        .update(pagesTable)
+        .set({
+          title: input.title,
+          body: input.body,
+          truthState: input.truthState,
+          status: input.status,
+          updatedBy: actorUserId,
+          currentRevisionId: revisionInserted[0].id,
+          updatedAt: new Date(),
+        })
+        .where(eq(pagesTable.id, page.id))
+        .returning({
+          id: pagesTable.id,
+          slug: pagesTable.slug,
+          updatedAt: pagesTable.updatedAt,
+        });
+
+      return {
+        page: {
+          id: updated[0].id,
+          slug: updated[0].slug,
+          updatedAt: updated[0].updatedAt.toISOString().slice(0, 10),
+          revisionId: revisionInserted[0].id,
+        },
+      };
     },
     async createNode(input: CreateNodeInput, actorUserId: string) {
       const existing = await db.query.nodes.findFirst({
@@ -648,21 +774,44 @@ function createDatabaseContentService(): ContentService {
         return null;
       }
 
-      const system = await db.query.systems.findFirst({
-        where: eq(systemsTable.id, page.systemId),
-      });
+      const [system, revisions] = await Promise.all([
+        db.query.systems.findFirst({
+          where: eq(systemsTable.id, page.systemId),
+        }),
+        db
+          .select({
+            id: revisionsTable.id,
+            changeSummary: revisionsTable.changeSummary,
+            createdAt: revisionsTable.createdAt,
+            editorDisplayName: profilesTable.displayName,
+          })
+          .from(revisionsTable)
+          .leftJoin(profilesTable, eq(profilesTable.userId, revisionsTable.editorId))
+          .where(and(eq(revisionsTable.targetType, "page"), eq(revisionsTable.targetId, page.id)))
+          .orderBy(desc(revisionsTable.createdAt))
+          .limit(10),
+      ]);
 
       return {
+        id: page.id,
         slug: page.slug,
         title: page.title,
         body: page.body,
         pageType: page.pageType,
         truthState: normalizeTruthState(page.truthState),
+        status: page.status,
         updatedAt: page.updatedAt.toISOString().slice(0, 10),
         system: {
+          id: system?.id ?? "",
           slug: system?.slug ?? "",
           name: system?.name ?? "",
         },
+        revisions: revisions.map((revision) => ({
+          id: revision.id,
+          editorDisplayName: revision.editorDisplayName ?? "Unknown editor",
+          changeSummary: revision.changeSummary ?? "Updated page",
+          createdAt: revision.createdAt.toISOString().slice(0, 10),
+        })),
       };
     },
     async getNodeById(id) {
@@ -960,4 +1109,10 @@ function normalizeTruthState(value: string): NodeRecord["truthState"] {
     default:
       return "interpretive";
   }
+}
+
+function resolveMockEditorName(actorUserId: string) {
+  return actorUserId === "00000000-0000-4000-8000-000000000001"
+    ? "Belief Atlas Admin"
+    : "Authenticated Editor";
 }

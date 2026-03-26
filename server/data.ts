@@ -93,28 +93,50 @@ export const systems: SystemDetailRecord[] = [
 
 export const pages: PageRecord[] = [
   {
+    id: "55555555-5555-4555-8555-555555555555",
     slug: "alt-theism-overview",
     title: "Alt-Theism Overview",
     body: "Alt-Theism begins with the claim that beliefs form navigable structures rather than isolated propositions. Ritual, memory, and interpretation stabilize those structures over time.",
     pageType: "overview",
     truthState: "canonical",
+    status: "published",
     updatedAt: "2026-03-26",
     system: {
+      id: "11111111-1111-4111-8111-111111111111",
       slug: "alt-theism",
       name: "Alt-Theism"
-    }
+    },
+    revisions: [
+      {
+        id: "rev-page-1",
+        editorDisplayName: "Belief Atlas Admin",
+        changeSummary: "Seeded canonical overview",
+        createdAt: "2026-03-26",
+      },
+    ],
   },
   {
+    id: "66666666-6666-4666-8666-666666666666",
     slug: "civic-pluralism-overview",
     title: "Civic Pluralism Overview",
     body: "Civic Pluralism argues that legitimacy arises from institutions capable of protecting coexistence without flattening difference.",
     pageType: "overview",
     truthState: "comparative",
+    status: "published",
     updatedAt: "2026-03-26",
     system: {
+      id: "22222222-2222-4222-8222-222222222222",
       slug: "civic-pluralism",
       name: "Civic Pluralism"
-    }
+    },
+    revisions: [
+      {
+        id: "rev-page-2",
+        editorDisplayName: "Belief Atlas Admin",
+        changeSummary: "Seeded comparative overview",
+        createdAt: "2026-03-26",
+      },
+    ],
   }
 ];
 
