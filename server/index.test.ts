@@ -361,7 +361,7 @@ describe("Belief Atlas API", () => {
 
   it("creates a comment on a post and exposes it in the thread", async () => {
     const app = createApp();
-    const registerResponse = await request(createApp()).post("/api/v1/auth/register").send({
+    const registerResponse = await request(app).post("/api/v1/auth/register").send({
       email: "commenter@example.com",
       password: "strongpass1",
       handle: "commenter",
@@ -382,6 +382,36 @@ describe("Belief Atlas API", () => {
     const detailResponse = await request(app).get("/api/v1/posts/post-1");
     expect(detailResponse.status).toBe(200);
     expect(detailResponse.body.data.comments.length).toBeGreaterThan(0);
+  });
+
+  it("votes on a post and returns the updated score", async () => {
+    const app = createApp();
+    const registerResponse = await request(app).post("/api/v1/auth/register").send({
+      email: "voter@example.com",
+      password: "strongpass1",
+      handle: "voter",
+      displayName: "Voter",
+    });
+
+    const token = registerResponse.body.data.token;
+    const voteResponse = await request(app)
+      .post("/api/v1/posts/post-1/votes")
+      .set("x-session-token", token)
+      .send({
+        value: 1,
+      });
+
+    expect(voteResponse.status).toBe(200);
+    expect(voteResponse.body.data.viewerVote).toBe(1);
+    expect(voteResponse.body.data.score).toBeGreaterThan(0);
+
+    const detailResponse = await request(app)
+      .get("/api/v1/posts/post-1")
+      .set("x-session-token", token);
+
+    expect(detailResponse.status).toBe(200);
+    expect(detailResponse.body.data.score).toBe(voteResponse.body.data.score);
+    expect(detailResponse.body.data.viewerVote).toBe(1);
   });
 
   it("registers, logs in, and returns the current session user", async () => {

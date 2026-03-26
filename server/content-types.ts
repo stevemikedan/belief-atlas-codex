@@ -112,6 +112,7 @@ export type CommunityDetailRecord = CommunitySummaryRecord & {
     title: string;
     excerpt: string;
     author: string;
+    score: number;
   }[];
 };
 
@@ -231,6 +232,11 @@ export type CreateCommentInput = {
   body: string;
 };
 
+export type VoteOnPostInput = {
+  postId: string;
+  value: -1 | 1;
+};
+
 export type UpdatePageInput = {
   id: string;
   title: string;
@@ -309,6 +315,8 @@ export type PostDetailRecord = {
   postType: string;
   author: string;
   authorUserId: string | null;
+  score: number;
+  viewerVote: -1 | 0 | 1;
   community: {
     slug: string;
     title: string;
@@ -384,12 +392,17 @@ export interface ContentService {
     };
     notifyUserId: string | null;
   }>;
+  voteOnPost(input: VoteOnPostInput, actorUserId: string): Promise<{
+    postId: string;
+    score: number;
+    viewerVote: -1 | 0 | 1;
+  }>;
   getSystemBySlug(slug: string): Promise<SystemDetailRecord | null>;
   getPageBySlug(slug: string): Promise<PageRecord | null>;
   getNodeById(id: string): Promise<NodeRecord | null>;
   listCommunities(): Promise<CommunitySummaryRecord[]>;
   getCommunityBySlug(slug: string): Promise<CommunityDetailRecord | null>;
-  getPostById(id: string): Promise<PostDetailRecord | null>;
+  getPostById(id: string, actorUserId?: string | null): Promise<PostDetailRecord | null>;
   search(query: string): Promise<{
     query: string;
     systems: SystemSummaryRecord[];

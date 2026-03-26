@@ -13,6 +13,7 @@ describe("CommunityDetailPage", () => {
         title: "Existing Thread",
         excerpt: "Existing excerpt",
         author: "Anika",
+        score: 3,
       },
     ];
 
@@ -46,6 +47,7 @@ describe("CommunityDetailPage", () => {
             title: "Fresh Thread",
             excerpt: "New discussion excerpt",
             author: "Belief Atlas Admin",
+            score: 0,
           },
           ...posts,
         ];

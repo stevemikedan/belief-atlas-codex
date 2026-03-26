@@ -222,3 +222,10 @@ export const createCommentSchema = z.object({
 });
 
 export type CreateCommentInput = z.infer<typeof createCommentSchema>;
+
+export const voteOnPostSchema = z.object({
+  postId: z.string().min(2).max(120),
+  value: z.union([z.literal(1), z.literal(-1)]),
+});
+
+export type VoteOnPostInput = z.infer<typeof voteOnPostSchema>;

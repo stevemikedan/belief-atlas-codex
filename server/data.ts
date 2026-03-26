@@ -205,8 +205,8 @@ export const communities: CommunityDetailRecord[] = [
     scope: "system",
     postCount: 28,
     posts: [
-      { id: "post-1", title: "How should ritual memory be edited?", excerpt: "Debating whether ritual descriptions belong in canon or commentary.", author: "Anika" },
-      { id: "post-2", title: "Branching doctrine or core revision?", excerpt: "A thread on when a new interpretation becomes a new branch.", author: "Jules" }
+      { id: "post-1", title: "How should ritual memory be edited?", excerpt: "Debating whether ritual descriptions belong in canon or commentary.", author: "Anika", score: 4 },
+      { id: "post-2", title: "Branching doctrine or core revision?", excerpt: "A thread on when a new interpretation becomes a new branch.", author: "Jules", score: 2 }
     ]
   },
   {
@@ -217,7 +217,7 @@ export const communities: CommunityDetailRecord[] = [
     scope: "system",
     postCount: 16,
     posts: [
-      { id: "post-3", title: "Tolerance and enforcement thresholds", excerpt: "Where should institutions draw lines without losing legitimacy?", author: "Mira" }
+      { id: "post-3", title: "Tolerance and enforcement thresholds", excerpt: "Where should institutions draw lines without losing legitimacy?", author: "Mira", score: 1 }
     ]
   }
 ];

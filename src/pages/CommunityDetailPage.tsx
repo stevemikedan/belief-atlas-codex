@@ -88,7 +88,9 @@ export function CommunityDetailPage() {
                 <strong>
                   <Link to={`/posts/${post.id}`}>{post.title}</Link>
                 </strong>
-                <span className="muted">{post.author}</span>
+                <span className="muted">
+                  {post.author} | Score {post.score}
+                </span>
               </div>
               <p>{post.excerpt}</p>
             </article>

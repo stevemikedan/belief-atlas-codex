@@ -171,6 +171,20 @@ export const useCreateComment = () => {
   });
 };
 
+export const useVoteOnPost = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: api.voteOnPost,
+    onSuccess: async (data) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["post", data.postId] }),
+        queryClient.invalidateQueries({ queryKey: ["communities"] }),
+      ]);
+    },
+  });
+};
+
 export const useUpdateReportStatus = () => {
   const queryClient = useQueryClient();
 

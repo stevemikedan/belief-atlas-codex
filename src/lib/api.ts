@@ -11,6 +11,7 @@ import type {
   UpdateReportStatusInput,
   UpdateNodeInput,
   UpdatePageInput,
+  VoteOnPostInput,
 } from "./validation";
 import { getSessionToken } from "./session";
 
@@ -166,6 +167,15 @@ export const api = {
     mutate<{
       comment: { id: string; postId: string; author: string; body: string };
     }>(`/api/v1/posts/${input.postId}/comments`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  voteOnPost: (input: VoteOnPostInput) =>
+    mutate<{
+      postId: string;
+      score: number;
+      viewerVote: -1 | 0 | 1;
+    }>(`/api/v1/posts/${input.postId}/votes`, {
       method: "POST",
       body: JSON.stringify(input),
     }),
@@ -328,6 +338,7 @@ export type CommunityDetail = CommunitySummary & {
     title: string;
     excerpt: string;
     author: string;
+    score: number;
   }[];
 };
 
@@ -337,6 +348,8 @@ export type PostDetail = {
   body: string;
   postType: string;
   author: string;
+  score: number;
+  viewerVote: -1 | 0 | 1;
   community: {
     slug: string;
     title: string;

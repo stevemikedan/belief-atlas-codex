@@ -15,6 +15,7 @@ import {
   updateNodeSchema,
   updatePageSchema,
   updateReportStatusSchema,
+  voteOnPostSchema,
 } from "../src/lib/validation";
 import { createAuthService } from "./auth-service";
 import { createContentService, getContentServiceMode } from "./content-service";
@@ -466,8 +467,10 @@ export function createApp() {
     }
   });
 
-  app.get("/api/v1/posts/:id", (req, res) => {
-    contentService.getPostById(req.params.id).then((post) => {
+  app.get("/api/v1/posts/:id", async (req, res) => {
+    const me = await getOptionalAuthenticatedUser(req, authService);
+
+    contentService.getPostById(req.params.id, me?.user.id).then((post) => {
       if (!post) {
         return res
           .status(404)
@@ -513,6 +516,45 @@ export function createApp() {
       return res.status(201).json({ data: { comment: data.comment } });
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unable to create comment.";
+      const code = message.includes("not found") ? "NOT_FOUND" : "INTERNAL_ERROR";
+      const status = code === "NOT_FOUND" ? 404 : 500;
+
+      return res.status(status).json({
+        error: {
+          code,
+          message,
+          details: {},
+        },
+      });
+    }
+  });
+
+  app.post("/api/v1/posts/:postId/votes", async (req, res) => {
+    const me = await getAuthenticatedUser(req, res, authService);
+    if (!me) {
+      return;
+    }
+
+    const parsed = voteOnPostSchema.safeParse({
+      ...req.body,
+      postId: req.params.postId,
+    });
+
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "Invalid vote payload.",
+          details: parsed.error.flatten(),
+        },
+      });
+    }
+
+    try {
+      const data = await contentService.voteOnPost(parsed.data, me.user.id);
+      return res.json({ data });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to vote on post.";
       const code = message.includes("not found") ? "NOT_FOUND" : "INTERNAL_ERROR";
       const status = code === "NOT_FOUND" ? 404 : 500;
 
@@ -710,4 +752,11 @@ async function getAuthenticatedUser(
     });
     return null;
   }
+}
+
+async function getOptionalAuthenticatedUser(
+  req: express.Request,
+  authService: ReturnType<typeof createAuthService>,
+) {
+  return authService.getMe(readSessionToken(req));
 }

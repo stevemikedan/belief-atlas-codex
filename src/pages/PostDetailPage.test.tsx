@@ -5,9 +5,11 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { PostDetailPage } from "./PostDetailPage";
 
 describe("PostDetailPage", () => {
-  it("submits a report for the current post and posts a reply", async () => {
+  it("submits a report for the current post, votes, and posts a reply", async () => {
     const user = userEvent.setup();
     let comments = [] as { id: string; parentCommentId: string | null; author: string; body: string }[];
+    let score = 2;
+    let viewerVote: -1 | 0 | 1 = 0;
 
     global.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
@@ -40,8 +42,25 @@ describe("PostDetailPage", () => {
               body: "Debating whether ritual descriptions belong in canon or commentary.",
               postType: "discussion",
               author: "Anika",
+              score,
+              viewerVote,
               community: { slug: "alt-theism-forum", title: "Alt-Theism Forum" },
               comments,
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+
+      if (url.endsWith("/api/v1/posts/post-1/votes") && init?.method === "POST") {
+        score = 3;
+        viewerVote = 1;
+        return new Response(
+          JSON.stringify({
+            data: {
+              postId: "post-1",
+              score,
+              viewerVote,
             },
           }),
           { status: 200, headers: { "Content-Type": "application/json" } },
@@ -110,6 +129,10 @@ describe("PostDetailPage", () => {
     );
 
     expect(await screen.findByText("How should ritual memory be edited?")).toBeInTheDocument();
+    expect(screen.getByText("Score 2")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /upvote/i }));
+    expect(await screen.findByText("Score 3")).toBeInTheDocument();
 
     await user.type(screen.getByLabelText("Report Details"), "Needs moderation review");
     await user.click(screen.getByRole("button", { name: /submit report/i }));

@@ -13,6 +13,7 @@ import {
   revisions as revisionsTable,
   systems as systemsTable,
   systemMemberships as systemMembershipsTable,
+  votes as votesTable,
 } from "../db/schema";
 import { atlas, communities, nodes, pages, systems } from "./data";
 import type {
@@ -32,6 +33,7 @@ import type {
   UpdatePageInput,
   SystemDetailRecord,
   SystemSummaryRecord,
+  VoteOnPostInput,
 } from "./content-types";
 
 export function createContentService(): ContentService {
@@ -54,6 +56,7 @@ function createMockContentService(): ContentService {
     string,
     { id: string; parentCommentId: string | null; author: string; body: string }[]
   >();
+  const mockPostVotes = new Map<string, Map<string, -1 | 1>>();
 
   return {
     async listSystems() {
@@ -324,6 +327,7 @@ function createMockContentService(): ContentService {
         title: input.title,
         excerpt: input.body.slice(0, 140),
         author: "Belief Atlas Admin",
+        score: 0,
       });
       community.postCount = community.posts.length;
 
@@ -358,6 +362,27 @@ function createMockContentService(): ContentService {
         notifyUserId: post.author === "Belief Atlas Admin" ? "00000000-0000-4000-8000-000000000001" : null,
       };
     },
+    async voteOnPost(input, actorUserId) {
+      const community = communities.find((item) => item.posts.some((post) => post.id === input.postId));
+      const post = community?.posts.find((item) => item.id === input.postId);
+
+      if (!community || !post) {
+        throw new Error("Post not found.");
+      }
+
+      const votesForPost = mockPostVotes.get(input.postId) ?? new Map<string, -1 | 1>();
+      const previousVote = votesForPost.get(actorUserId) ?? 0;
+      const nextVote = input.value;
+      votesForPost.set(actorUserId, nextVote);
+      mockPostVotes.set(input.postId, votesForPost);
+      post.score = (post.score ?? 0) + (nextVote - previousVote);
+
+      return {
+        postId: input.postId,
+        score: post.score,
+        viewerVote: nextVote,
+      };
+    },
     async getSystemBySlug(slug) {
       return systems.find((item) => item.slug === slug) ?? null;
     },
@@ -371,9 +396,20 @@ function createMockContentService(): ContentService {
       return communities.map(stripCommunityPosts);
     },
     async getCommunityBySlug(slug) {
-      return communities.find((item) => item.slug === slug) ?? null;
+      const community = communities.find((item) => item.slug === slug) ?? null;
+      if (!community) {
+        return null;
+      }
+
+      return {
+        ...community,
+        posts: community.posts.map((post) => ({
+          ...post,
+          score: post.score ?? 0,
+        })),
+      };
     },
-    async getPostById(id) {
+    async getPostById(id, actorUserId) {
       const community = communities.find((item) => item.posts.some((post) => post.id === id));
       const post = community?.posts.find((item) => item.id === id);
 
@@ -388,6 +424,8 @@ function createMockContentService(): ContentService {
         postType: "discussion",
         author: post.author,
         authorUserId: post.author === "Belief Atlas Admin" ? "00000000-0000-4000-8000-000000000001" : null,
+        score: post.score ?? 0,
+        viewerVote: mockPostVotes.get(post.id)?.get(actorUserId ?? "") ?? 0,
         community: {
           slug: community.slug,
           title: community.title,
@@ -1187,6 +1225,7 @@ function createDatabaseContentService(): ContentService {
           title: postsTable.title,
           excerpt: postsTable.body,
           author: sql<string>`'Unknown'`,
+          score: postsTable.score,
         })
         .from(postsTable)
         .where(eq(postsTable.communityId, community.id))
@@ -1206,7 +1245,7 @@ function createDatabaseContentService(): ContentService {
         })),
       };
     },
-    async getPostById(id) {
+    async getPostById(id, actorUserId) {
       const post = await db.query.posts.findFirst({
         where: eq(postsTable.id, id),
       });
@@ -1215,7 +1254,7 @@ function createDatabaseContentService(): ContentService {
         return null;
       }
 
-      const [community, comments] = await Promise.all([
+      const [community, comments, existingVote] = await Promise.all([
         db.query.communities.findFirst({
           where: eq(communitiesTable.id, post.communityId),
         }),
@@ -1228,6 +1267,15 @@ function createDatabaseContentService(): ContentService {
           .from(commentsTable)
           .where(eq(commentsTable.postId, post.id))
           .orderBy(desc(commentsTable.createdAt)),
+        actorUserId
+          ? db.query.votes.findFirst({
+              where: and(
+                eq(votesTable.userId, actorUserId),
+                eq(votesTable.targetType, "post"),
+                eq(votesTable.targetId, post.id),
+              ),
+            })
+          : Promise.resolve(undefined),
       ]);
 
       return {
@@ -1237,6 +1285,8 @@ function createDatabaseContentService(): ContentService {
         postType: post.postType,
         author: "Belief Atlas Admin",
         authorUserId: "00000000-0000-4000-8000-000000000001",
+        score: post.score,
+        viewerVote: existingVote?.value === -1 ? -1 : existingVote?.value === 1 ? 1 : 0,
         community: {
           slug: community?.slug ?? "",
           title: community?.title ?? "",
@@ -1247,6 +1297,61 @@ function createDatabaseContentService(): ContentService {
           author: item.author,
           body: item.body,
         })),
+      };
+    },
+    async voteOnPost(input: VoteOnPostInput, actorUserId: string) {
+      const post = await db.query.posts.findFirst({
+        where: eq(postsTable.id, input.postId),
+      });
+
+      if (!post) {
+        throw new Error("Post not found.");
+      }
+
+      const existingVote = await db.query.votes.findFirst({
+        where: and(
+          eq(votesTable.userId, actorUserId),
+          eq(votesTable.targetType, "post"),
+          eq(votesTable.targetId, input.postId),
+        ),
+      });
+
+      const previousVote = existingVote?.value ?? 0;
+      const delta = input.value - previousVote;
+
+      if (!existingVote) {
+        await db.insert(votesTable).values({
+          userId: actorUserId,
+          targetType: "post",
+          targetId: input.postId,
+          value: input.value,
+        });
+      } else if (existingVote.value !== input.value) {
+        await db
+          .update(votesTable)
+          .set({
+            value: input.value,
+            updatedAt: new Date(),
+          })
+          .where(eq(votesTable.id, existingVote.id));
+      }
+
+      const nextScore = post.score + delta;
+
+      if (delta !== 0) {
+        await db
+          .update(postsTable)
+          .set({
+            score: nextScore,
+            updatedAt: new Date(),
+          })
+          .where(eq(postsTable.id, input.postId));
+      }
+
+      return {
+        postId: input.postId,
+        score: nextScore,
+        viewerVote: input.value,
       };
     },
     async search(query) {

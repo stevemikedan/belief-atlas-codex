@@ -1,7 +1,13 @@
 import { FormEvent, useState } from "react";
 import { useParams } from "react-router-dom";
 import { EmptyState, ErrorState, LoadingState } from "../components/QueryStates";
-import { useCreateComment, useCreateReport, useMe, usePost } from "../hooks/useBeliefAtlas";
+import {
+  useCreateComment,
+  useCreateReport,
+  useMe,
+  usePost,
+  useVoteOnPost,
+} from "../hooks/useBeliefAtlas";
 
 export function PostDetailPage() {
   const { postId = "" } = useParams();
@@ -9,6 +15,7 @@ export function PostDetailPage() {
   const me = useMe();
   const createReport = useCreateReport();
   const createComment = useCreateComment();
+  const voteOnPost = useVoteOnPost();
   const data = post.data;
   const [reasonCode, setReasonCode] = useState("misinformation");
   const [details, setDetails] = useState("");
@@ -63,6 +70,20 @@ export function PostDetailPage() {
     }
   }
 
+  async function onVote(value: -1 | 1) {
+    setSubmitError(null);
+
+    try {
+      await voteOnPost.mutateAsync({
+        postId: postData.id,
+        value,
+      });
+      await post.refetch();
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : "Unable to register vote.");
+    }
+  }
+
   return (
     <section className="stack-lg">
       <article className="panel stack">
@@ -72,6 +93,29 @@ export function PostDetailPage() {
           {postData.author} | {postData.community.title}
         </p>
         <p>{postData.body}</p>
+        <div className="hero-actions">
+          <span className="muted">Score {postData.score}</span>
+          {me.data ? (
+            <>
+              <button
+                type="button"
+                className={postData.viewerVote === 1 ? "button button-primary" : "button button-secondary"}
+                onClick={() => onVote(1)}
+                disabled={voteOnPost.isPending}
+              >
+                Upvote
+              </button>
+              <button
+                type="button"
+                className={postData.viewerVote === -1 ? "button button-primary" : "button button-secondary"}
+                onClick={() => onVote(-1)}
+                disabled={voteOnPost.isPending}
+              >
+                Downvote
+              </button>
+            </>
+          ) : null}
+        </div>
       </article>
 
       {me.data ? (
