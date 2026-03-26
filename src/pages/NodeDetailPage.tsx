@@ -1,4 +1,5 @@
 import { useParams } from "react-router-dom";
+import { ErrorState, LoadingState } from "../components/QueryStates";
 import { TruthStateBadge } from "../components/TruthStateBadge";
 import { useNode } from "../hooks/useBeliefAtlas";
 
@@ -7,8 +8,22 @@ export function NodeDetailPage() {
   const node = useNode(nodeId);
   const data = node.data;
 
-  if (!data) {
-    return <section className="panel">Loading node...</section>;
+  if (node.isLoading) {
+    return (
+      <LoadingState
+        title="Loading node"
+        description="Fetching the node body and its local relationships."
+      />
+    );
+  }
+
+  if (node.isError || !data) {
+    return (
+      <ErrorState
+        title="Node could not load"
+        description="That node is missing or unavailable right now."
+      />
+    );
   }
 
   return (

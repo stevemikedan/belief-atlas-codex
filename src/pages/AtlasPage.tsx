@@ -1,7 +1,35 @@
+import { EmptyState, ErrorState, LoadingState } from "../components/QueryStates";
 import { useAtlas } from "../hooks/useBeliefAtlas";
 
 export function AtlasPage() {
   const atlas = useAtlas();
+
+  if (atlas.isLoading) {
+    return (
+      <LoadingState
+        title="Loading atlas"
+        description="Fetching geographic summary signals."
+      />
+    );
+  }
+
+  if (atlas.isError) {
+    return (
+      <ErrorState
+        title="Atlas could not load"
+        description="Atlas summary data is unavailable right now."
+      />
+    );
+  }
+
+  if (!atlas.data?.highlights.length) {
+    return (
+      <EmptyState
+        title="No atlas signals yet"
+        description="Geo summaries will appear here once systems have atlas data."
+      />
+    );
+  }
 
   return (
     <section className="stack-lg">

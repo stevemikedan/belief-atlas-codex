@@ -1,4 +1,5 @@
 import { useParams } from "react-router-dom";
+import { ErrorState, LoadingState } from "../components/QueryStates";
 import { TruthStateBadge } from "../components/TruthStateBadge";
 import { usePage } from "../hooks/useBeliefAtlas";
 
@@ -7,8 +8,22 @@ export function PageDetailPage() {
   const page = usePage(pageSlug);
   const data = page.data;
 
-  if (!data) {
-    return <section className="panel">Loading page...</section>;
+  if (page.isLoading) {
+    return (
+      <LoadingState
+        title="Loading page"
+        description="Fetching canonical page content and metadata."
+      />
+    );
+  }
+
+  if (page.isError || !data) {
+    return (
+      <ErrorState
+        title="Page could not load"
+        description="That page is missing or unavailable right now."
+      />
+    );
   }
 
   return (

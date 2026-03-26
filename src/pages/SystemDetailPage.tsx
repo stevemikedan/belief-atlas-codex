@@ -1,4 +1,5 @@
 import { Link, useParams } from "react-router-dom";
+import { ErrorState, LoadingState } from "../components/QueryStates";
 import { TruthStateBadge } from "../components/TruthStateBadge";
 import { useSystem } from "../hooks/useBeliefAtlas";
 
@@ -29,8 +30,22 @@ export function SystemDetailPage({ section }: { section: keyof typeof labels }) 
   const system = useSystem(systemSlug);
   const data = system.data;
 
-  if (!data) {
-    return <section className="panel">Loading system...</section>;
+  if (system.isLoading) {
+    return (
+      <LoadingState
+        title="Loading system"
+        description="Fetching system overview, canon, community, and atlas context."
+      />
+    );
+  }
+
+  if (system.isError || !data) {
+    return (
+      <ErrorState
+        title="System could not load"
+        description="That system is missing or unavailable right now."
+      />
+    );
   }
 
   return (

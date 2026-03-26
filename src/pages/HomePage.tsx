@@ -1,10 +1,29 @@
 import { Link } from "react-router-dom";
 import { CommunityCard, SystemCard } from "../components/cards";
+import { ErrorState, LoadingState } from "../components/QueryStates";
 import { useCommunities, useFeaturedSystems } from "../hooks/useBeliefAtlas";
 
 export function HomePage() {
   const featuredSystems = useFeaturedSystems();
   const communities = useCommunities();
+
+  if (featuredSystems.isLoading || communities.isLoading) {
+    return (
+      <LoadingState
+        title="Loading Belief Atlas"
+        description="Pulling featured systems and community activity."
+      />
+    );
+  }
+
+  if (featuredSystems.isError || communities.isError) {
+    return (
+      <ErrorState
+        title="Home could not load"
+        description="Featured systems or communities are unavailable right now."
+      />
+    );
+  }
 
   return (
     <div className="stack-lg">

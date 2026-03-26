@@ -1,9 +1,28 @@
 import { CommunityCard, SystemCard } from "../components/cards";
+import { ErrorState, LoadingState } from "../components/QueryStates";
 import { useCommunities, useSystems } from "../hooks/useBeliefAtlas";
 
 export function ExplorePage() {
   const systems = useSystems();
   const communities = useCommunities();
+
+  if (systems.isLoading || communities.isLoading) {
+    return (
+      <LoadingState
+        title="Loading discovery surfaces"
+        description="Fetching systems and active communities."
+      />
+    );
+  }
+
+  if (systems.isError || communities.isError) {
+    return (
+      <ErrorState
+        title="Explore could not load"
+        description="Discovery data is unavailable right now."
+      />
+    );
+  }
 
   return (
     <div className="stack-lg">
