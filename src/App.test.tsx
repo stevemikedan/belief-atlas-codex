@@ -7,6 +7,13 @@ describe("App routes", () => {
     global.fetch = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
 
+      if (url.endsWith("/api/v1/me")) {
+        return new Response(JSON.stringify({ error: { code: "UNAUTHORIZED" } }), {
+          status: 401,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+
       if (url.includes("/api/v1/search")) {
         return new Response(
           JSON.stringify({
@@ -32,5 +39,24 @@ describe("App routes", () => {
     await waitFor(() => {
       expect(global.fetch).toHaveBeenCalled();
     });
+  });
+
+  it("redirects protected routes to login when the user is logged out", async () => {
+    global.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+
+      if (url.endsWith("/api/v1/me")) {
+        return new Response(
+          JSON.stringify({ error: { code: "UNAUTHORIZED", message: "You are not logged in." } }),
+          { status: 401, headers: { "Content-Type": "application/json" } },
+        );
+      }
+
+      throw new Error(`Unhandled fetch in test: ${url}`);
+    }) as typeof fetch;
+
+    renderWithProviders(<App />, { route: "/dashboard" });
+
+    expect(await screen.findByRole("heading", { name: /sign in to belief atlas/i })).toBeInTheDocument();
   });
 });

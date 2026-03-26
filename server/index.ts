@@ -3,17 +3,21 @@ import express from "express";
 import { fileURLToPath } from "node:url";
 import { loadEnvironment } from "../db/env";
 import {
+  loginSchema,
+  registerSchema,
   createPostSchema,
   createNodeSchema,
   createPageSchema,
   createSystemSchema,
 } from "../src/lib/validation";
+import { createAuthService } from "./auth-service";
 import { createContentService, getContentServiceMode } from "./content-service";
 
 export function createApp() {
   loadEnvironment();
   const app = express();
   const contentService = createContentService();
+  const authService = createAuthService();
   const contentMode = getContentServiceMode();
 
   app.use(cors());
@@ -21,6 +25,85 @@ export function createApp() {
 
   app.get("/api/v1/health", (_req, res) => {
     res.json({ data: { ok: true, service: "belief-atlas-api", contentMode } });
+  });
+
+  app.post("/api/v1/auth/register", async (req, res) => {
+    const parsed = registerSchema.safeParse(req.body);
+
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "Invalid registration payload.",
+          details: parsed.error.flatten(),
+        },
+      });
+    }
+
+    try {
+      const data = await authService.register(parsed.data);
+      return res.status(201).json({ data });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to register.";
+      return res.status(409).json({
+        error: {
+          code: "CONFLICT",
+          message,
+          details: {},
+        },
+      });
+    }
+  });
+
+  app.post("/api/v1/auth/login", async (req, res) => {
+    const parsed = loginSchema.safeParse(req.body);
+
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "Invalid login payload.",
+          details: parsed.error.flatten(),
+        },
+      });
+    }
+
+    try {
+      const data = await authService.login(parsed.data);
+      return res.json({ data });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to log in.";
+      return res.status(401).json({
+        error: {
+          code: "UNAUTHORIZED",
+          message,
+          details: {},
+        },
+      });
+    }
+  });
+
+  app.post("/api/v1/auth/logout", async (req, res) => {
+    const token = readSessionToken(req);
+    const data = await authService.logout(token);
+    return res.json({ data });
+  });
+
+  app.get("/api/v1/me", async (req, res) => {
+    const token = readSessionToken(req);
+    const data = await authService.getMe(token);
+
+    if (!data) {
+      return res.status(401).json({
+        error: {
+          code: "UNAUTHORIZED",
+          message: "You are not logged in.",
+          details: {},
+        },
+      });
+    }
+
+    return res.json({ data });
   });
 
   app.get("/api/v1/systems", (_req, res) => {
@@ -36,6 +119,11 @@ export function createApp() {
   });
 
   app.post("/api/v1/systems", async (req, res) => {
+    const me = await getAuthenticatedUser(req, res, authService);
+    if (!me) {
+      return;
+    }
+
     const parsed = createSystemSchema.safeParse(req.body);
 
     if (!parsed.success) {
@@ -49,7 +137,8 @@ export function createApp() {
     }
 
     try {
-      const data = await contentService.createSystem(parsed.data);
+      const data = await contentService.createSystem(parsed.data, me.user.id);
+      await authService.addMembership(me.user.id, data.system.id, "steward");
       return res.status(201).json({ data });
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unable to create system.";
@@ -67,6 +156,11 @@ export function createApp() {
   });
 
   app.post("/api/v1/systems/:systemId/pages", async (req, res) => {
+    const me = await getAuthenticatedUser(req, res, authService);
+    if (!me) {
+      return;
+    }
+
     const parsed = createPageSchema.safeParse({
       ...req.body,
       systemId: req.params.systemId,
@@ -83,7 +177,7 @@ export function createApp() {
     }
 
     try {
-      const data = await contentService.createPage(parsed.data);
+      const data = await contentService.createPage(parsed.data, me.user.id);
       return res.status(201).json({ data });
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unable to create page.";
@@ -106,6 +200,11 @@ export function createApp() {
   });
 
   app.post("/api/v1/systems/:systemId/nodes", async (req, res) => {
+    const me = await getAuthenticatedUser(req, res, authService);
+    if (!me) {
+      return;
+    }
+
     const parsed = createNodeSchema.safeParse({
       ...req.body,
       systemId: req.params.systemId,
@@ -122,7 +221,7 @@ export function createApp() {
     }
 
     try {
-      const data = await contentService.createNode(parsed.data);
+      const data = await contentService.createNode(parsed.data, me.user.id);
       return res.status(201).json({ data });
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unable to create node.";
@@ -202,6 +301,11 @@ export function createApp() {
   });
 
   app.post("/api/v1/communities/:communityId/posts", async (req, res) => {
+    const me = await getAuthenticatedUser(req, res, authService);
+    if (!me) {
+      return;
+    }
+
     const parsed = createPostSchema.safeParse({
       ...req.body,
       communityId: req.params.communityId,
@@ -218,7 +322,7 @@ export function createApp() {
     }
 
     try {
-      const data = await contentService.createPost(parsed.data);
+      const data = await contentService.createPost(parsed.data, me.user.id);
       return res.status(201).json({ data });
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unable to create post.";
@@ -282,4 +386,28 @@ if (isDirectRun) {
   app.listen(port, () => {
     console.log(`Belief Atlas API running on http://localhost:${port}`);
   });
+}
+
+function readSessionToken(req: express.Request) {
+  const header = req.header("x-session-token");
+  return header?.trim() ? header : null;
+}
+
+async function getAuthenticatedUser(
+  req: express.Request,
+  res: express.Response,
+  authService: ReturnType<typeof createAuthService>,
+) {
+  try {
+    return await authService.requireUser(readSessionToken(req));
+  } catch {
+    res.status(401).json({
+      error: {
+        code: "UNAUTHORIZED",
+        message: "You are not logged in.",
+        details: {},
+      },
+    });
+    return null;
+  }
 }

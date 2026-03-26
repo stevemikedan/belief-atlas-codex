@@ -94,7 +94,8 @@ input {
 
 .hero,
 .two-column,
-.content-grid {
+.content-grid,
+.dashboard-grid {
   display: grid;
   gap: 1.25rem;
 }
@@ -105,7 +106,8 @@ input {
 }
 
 .two-column,
-.content-grid {
+.content-grid,
+.dashboard-grid {
   grid-template-columns: 1.15fr 0.85fr;
 }
 
@@ -134,7 +136,8 @@ h2 {
 .hero-actions,
 .chip-row,
 .stats-row,
-.compare-controls {
+.compare-controls,
+.auth-nav {
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
@@ -287,6 +290,10 @@ h2 {
   line-height: 1.8;
 }
 
+.dashboard-grid p {
+  margin: 0;
+}
+
 .search-form input,
 .compare-controls input,
 .field input,
@@ -336,6 +343,7 @@ h2 {
   .hero,
   .two-column,
   .content-grid,
+  .dashboard-grid,
   .form-grid,
   .card-grid,
   .card-grid.two-up {

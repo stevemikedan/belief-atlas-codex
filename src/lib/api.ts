@@ -3,17 +3,41 @@ import type {
   CreatePageInput,
   CreatePostInput,
   CreateSystemInput,
+  LoginInput,
+  RegisterInput,
 } from "./validation";
+import { getSessionToken } from "./session";
 
 export type ApiEnvelope<T> = {
   data: T;
   meta?: Record<string, unknown>;
 };
 
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public status: number,
+  ) {
+    super(message);
+  }
+}
+
 async function request<T>(path: string): Promise<T> {
-  const response = await fetch(path);
+  const token = getSessionToken();
+  const response = await fetch(path, {
+    headers: token ? { "x-session-token": token } : undefined,
+  });
   if (!response.ok) {
-    throw new Error(`Request failed: ${response.status}`);
+    let message = `Request failed: ${response.status}`;
+
+    try {
+      const json = await response.json();
+      message = json.error?.message ?? message;
+    } catch {
+      // Fall back to the status-based message when no JSON error envelope is available.
+    }
+
+    throw new ApiError(message, response.status);
   }
 
   const json = (await response.json()) as ApiEnvelope<T>;
@@ -21,9 +45,11 @@ async function request<T>(path: string): Promise<T> {
 }
 
 async function mutate<T>(path: string, options: RequestInit): Promise<T> {
+  const token = getSessionToken();
   const response = await fetch(path, {
     headers: {
       "Content-Type": "application/json",
+      ...(token ? { "x-session-token": token } : {}),
       ...(options.headers ?? {}),
     },
     ...options,
@@ -32,13 +58,46 @@ async function mutate<T>(path: string, options: RequestInit): Promise<T> {
   const json = await response.json();
 
   if (!response.ok) {
-    throw new Error(json.error?.message ?? `Request failed: ${response.status}`);
+    throw new ApiError(json.error?.message ?? `Request failed: ${response.status}`, response.status);
   }
 
   return (json as ApiEnvelope<T>).data;
 }
 
 export const api = {
+  register: (input: RegisterInput) =>
+    mutate<{
+      token: string;
+      user: { id: string; email: string };
+      profile: { handle: string; displayName: string };
+    }>("/api/v1/auth/register", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  login: (input: LoginInput) =>
+    mutate<{
+      token: string;
+      user: { id: string; email: string };
+    }>("/api/v1/auth/login", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  logout: () =>
+    mutate<{ ok: true }>("/api/v1/auth/logout", {
+      method: "POST",
+    }),
+  getMe: () =>
+    request<{
+      user: { id: string; email: string; platformRole: string };
+      profile: {
+        handle: string;
+        displayName: string;
+        bio: string | null;
+        allowGeoAffinity: boolean;
+        geoPrecision: string;
+      };
+      memberships: { systemId: string; role: string }[];
+    }>("/api/v1/me"),
   getFeaturedSystems: () =>
     request<{ systems: SystemSummary[] }>("/api/v1/systems/featured"),
   getSystems: () => request<SystemSummary[]>("/api/v1/systems"),

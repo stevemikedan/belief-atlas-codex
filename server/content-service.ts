@@ -51,7 +51,7 @@ function createMockContentService(): ContentService {
     async listFeaturedSystems() {
       return { systems: systems.map(toSystemSummary) };
     },
-    async createSystem(input) {
+    async createSystem(input, _actorUserId) {
       const existing = systems.find((item) => item.slug === input.slug);
       if (existing) {
         throw new Error("A system with that slug already exists.");
@@ -102,7 +102,7 @@ function createMockContentService(): ContentService {
         },
       };
     },
-    async createPage(input) {
+    async createPage(input, _actorUserId) {
       const existing = pages.find(
         (item) => item.slug === input.slug && item.system.slug === systems.find((s) => s.id === input.systemId)?.slug,
       );
@@ -147,7 +147,7 @@ function createMockContentService(): ContentService {
         },
       };
     },
-    async createNode(input) {
+    async createNode(input, _actorUserId) {
       const system = systems.find((item) => item.id === input.systemId);
       if (!system) {
         throw new Error("System not found.");
@@ -195,7 +195,7 @@ function createMockContentService(): ContentService {
         },
       };
     },
-    async createPost(input) {
+    async createPost(input, _actorUserId) {
       const community = communities.find((item) => item.id === input.communityId);
       if (!community) {
         throw new Error("Community not found.");
@@ -395,7 +395,7 @@ function createDatabaseContentService(): ContentService {
     async listFeaturedSystems() {
       return { systems: await this.listSystems() };
     },
-    async createSystem(input: CreateSystemInput) {
+    async createSystem(input: CreateSystemInput, actorUserId: string) {
       const existing = await db.query.systems.findFirst({
         where: eq(systemsTable.slug, input.slug),
       });
@@ -404,7 +404,6 @@ function createDatabaseContentService(): ContentService {
         throw new Error("A system with that slug already exists.");
       }
 
-      const founderUserId = "00000000-0000-4000-8000-000000000001";
       const inserted = await db
         .insert(systemsTable)
         .values({
@@ -412,7 +411,7 @@ function createDatabaseContentService(): ContentService {
           name: input.name,
           subtitle: input.subtitle,
           description: input.description,
-          founderUserId,
+          founderUserId: actorUserId,
           status: "draft",
           visibility: input.visibility,
           systemType: input.systemType,
@@ -430,7 +429,7 @@ function createDatabaseContentService(): ContentService {
 
       await db.insert(systemMembershipsTable).values({
         systemId: system.id,
-        userId: founderUserId,
+        userId: actorUserId,
         role: "steward",
       });
 
@@ -441,7 +440,7 @@ function createDatabaseContentService(): ContentService {
         },
       };
     },
-    async createPage(input: CreatePageInput) {
+    async createPage(input: CreatePageInput, actorUserId: string) {
       const existing = await db.query.pages.findFirst({
         where: and(eq(pagesTable.systemId, input.systemId), eq(pagesTable.slug, input.slug)),
       });
@@ -450,7 +449,6 @@ function createDatabaseContentService(): ContentService {
         throw new Error("A page with that slug already exists.");
       }
 
-      const authorId = "00000000-0000-4000-8000-000000000001";
       const inserted = await db
         .insert(pagesTable)
         .values({
@@ -461,8 +459,8 @@ function createDatabaseContentService(): ContentService {
           body: input.body,
           truthState: input.truthState,
           status: input.status,
-          authoredBy: authorId,
-          updatedBy: authorId,
+          authoredBy: actorUserId,
+          updatedBy: actorUserId,
         })
         .returning({
           id: pagesTable.id,
@@ -473,7 +471,7 @@ function createDatabaseContentService(): ContentService {
 
       return { page: inserted[0] };
     },
-    async createNode(input: CreateNodeInput) {
+    async createNode(input: CreateNodeInput, actorUserId: string) {
       const existing = await db.query.nodes.findFirst({
         where: and(eq(nodesTable.systemId, input.systemId), eq(nodesTable.slug, input.slug)),
       });
@@ -482,7 +480,6 @@ function createDatabaseContentService(): ContentService {
         throw new Error("A node with that slug already exists.");
       }
 
-      const authorId = "00000000-0000-4000-8000-000000000001";
       const inserted = await db
         .insert(nodesTable)
         .values({
@@ -494,8 +491,8 @@ function createDatabaseContentService(): ContentService {
           body: input.body,
           truthState: input.truthState,
           status: input.status,
-          createdBy: authorId,
-          updatedBy: authorId,
+          createdBy: actorUserId,
+          updatedBy: actorUserId,
         })
         .returning({
           id: nodesTable.id,
@@ -506,7 +503,7 @@ function createDatabaseContentService(): ContentService {
 
       return { node: inserted[0] };
     },
-    async createPost(input: CreatePostInput) {
+    async createPost(input: CreatePostInput, actorUserId: string) {
       const community = await db.query.communities.findFirst({
         where: eq(communitiesTable.id, input.communityId),
       });
@@ -515,12 +512,11 @@ function createDatabaseContentService(): ContentService {
         throw new Error("Community not found.");
       }
 
-      const authorId = "00000000-0000-4000-8000-000000000001";
       const inserted = await db
         .insert(postsTable)
         .values({
           communityId: input.communityId,
-          authorId,
+          authorId: actorUserId,
           title: input.title,
           body: input.body,
           postType: input.postType,

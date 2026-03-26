@@ -237,11 +237,11 @@ export type PostDetailRecord = {
 export interface ContentService {
   listSystems(): Promise<SystemSummaryRecord[]>;
   listFeaturedSystems(): Promise<{ systems: SystemSummaryRecord[] }>;
-  createSystem(input: CreateSystemInput): Promise<{
+  createSystem(input: CreateSystemInput, actorUserId: string): Promise<{
     system: Pick<SystemSummaryRecord, "id" | "slug" | "name">;
     membership: { role: "steward" };
   }>;
-  createPage(input: CreatePageInput): Promise<{
+  createPage(input: CreatePageInput, actorUserId: string): Promise<{
     page: {
       id: string;
       slug: string;
@@ -249,7 +249,7 @@ export interface ContentService {
       truthState: string;
     };
   }>;
-  createNode(input: CreateNodeInput): Promise<{
+  createNode(input: CreateNodeInput, actorUserId: string): Promise<{
     node: {
       id: string;
       slug: string;
@@ -257,7 +257,7 @@ export interface ContentService {
       truthState: string;
     };
   }>;
-  createPost(input: CreatePostInput): Promise<{
+  createPost(input: CreatePostInput, actorUserId: string): Promise<{
     post: {
       id: string;
       title: string;

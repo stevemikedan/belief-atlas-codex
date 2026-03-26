@@ -64,7 +64,17 @@ describe("Belief Atlas API", () => {
   });
 
   it("creates a system from a valid payload", async () => {
-    const response = await request(createApp()).post("/api/v1/systems").send({
+    const registerResponse = await request(createApp()).post("/api/v1/auth/register").send({
+      email: "creator@example.com",
+      password: "strongpass1",
+      handle: "creator",
+      displayName: "Creator",
+    });
+
+    const response = await request(createApp())
+      .post("/api/v1/systems")
+      .set("x-session-token", registerResponse.body.data.token)
+      .send({
       name: "Test System",
       slug: "test-system",
       subtitle: "A test worldview",
@@ -74,15 +84,42 @@ describe("Belief Atlas API", () => {
       canonicalSummary: "A concise summary",
       originStory: "A simple origin story",
       governanceModel: "founder-stewarded",
-    });
+      });
 
     expect(response.status).toBe(201);
     expect(response.body.data.system.slug).toBe("test-system");
     expect(response.body.data.membership.role).toBe("steward");
   });
 
-  it("rejects invalid system payloads", async () => {
+  it("rejects anonymous system creation", async () => {
     const response = await request(createApp()).post("/api/v1/systems").send({
+      name: "Anonymous System",
+      slug: "anonymous-system",
+      subtitle: "A test worldview",
+      description: "This is a valid description for a newly created test system.",
+      systemType: "custom",
+      visibility: "public",
+      canonicalSummary: "A concise summary",
+      originStory: "A simple origin story",
+      governanceModel: "founder-stewarded",
+    });
+
+    expect(response.status).toBe(401);
+    expect(response.body.error.code).toBe("UNAUTHORIZED");
+  });
+
+  it("rejects invalid system payloads", async () => {
+    const registerResponse = await request(createApp()).post("/api/v1/auth/register").send({
+      email: "invalidpayload@example.com",
+      password: "strongpass1",
+      handle: "invalidpayload",
+      displayName: "Invalid Payload",
+    });
+
+    const response = await request(createApp())
+      .post("/api/v1/systems")
+      .set("x-session-token", registerResponse.body.data.token)
+      .send({
       name: "X",
       slug: "Bad Slug",
       subtitle: "",
@@ -92,15 +129,23 @@ describe("Belief Atlas API", () => {
       canonicalSummary: "",
       originStory: "",
       governanceModel: "",
-    });
+      });
 
     expect(response.status).toBe(400);
     expect(response.body.error.code).toBe("VALIDATION_ERROR");
   });
 
   it("creates a page from a valid payload", async () => {
+    const registerResponse = await request(createApp()).post("/api/v1/auth/register").send({
+      email: "pagewriter@example.com",
+      password: "strongpass1",
+      handle: "pagewriter",
+      displayName: "Page Writer",
+    });
+
     const response = await request(createApp())
       .post("/api/v1/systems/11111111-1111-4111-8111-111111111111/pages")
+      .set("x-session-token", registerResponse.body.data.token)
       .send({
         title: "Founder Note",
         slug: "founder-note",
@@ -115,8 +160,16 @@ describe("Belief Atlas API", () => {
   });
 
   it("creates a node from a valid payload", async () => {
+    const registerResponse = await request(createApp()).post("/api/v1/auth/register").send({
+      email: "nodewriter@example.com",
+      password: "strongpass1",
+      handle: "nodewriter",
+      displayName: "Node Writer",
+    });
+
     const response = await request(createApp())
       .post("/api/v1/systems/11111111-1111-4111-8111-111111111111/nodes")
+      .set("x-session-token", registerResponse.body.data.token)
       .send({
         nodeType: "concept",
         title: "Ritual Memory",
@@ -132,8 +185,16 @@ describe("Belief Atlas API", () => {
   });
 
   it("creates a post in a community and exposes it by id", async () => {
+    const registerResponse = await request(createApp()).post("/api/v1/auth/register").send({
+      email: "poster@example.com",
+      password: "strongpass1",
+      handle: "poster",
+      displayName: "Poster",
+    });
+
     const createResponse = await request(createApp())
       .post("/api/v1/communities/33333333-3333-4333-8333-333333333333/posts")
+      .set("x-session-token", registerResponse.body.data.token)
       .send({
         title: "New Community Thread",
         body: "This is a valid post body for the community thread creation test.",
@@ -149,5 +210,66 @@ describe("Belief Atlas API", () => {
 
     expect(detailResponse.status).toBe(200);
     expect(detailResponse.body.data.title).toBe("New Community Thread");
+  });
+
+  it("registers, logs in, and returns the current session user", async () => {
+    const registerResponse = await request(createApp()).post("/api/v1/auth/register").send({
+      email: "newuser@example.com",
+      password: "strongpass1",
+      handle: "newuser",
+      displayName: "New User",
+    });
+
+    expect(registerResponse.status).toBe(201);
+    expect(registerResponse.body.data.token).toBeTruthy();
+
+    const meResponse = await request(createApp())
+      .get("/api/v1/me")
+      .set("x-session-token", registerResponse.body.data.token);
+
+    expect(meResponse.status).toBe(200);
+    expect(meResponse.body.data.profile.handle).toBe("newuser");
+
+    const loginResponse = await request(createApp()).post("/api/v1/auth/login").send({
+      email: "newuser@example.com",
+      password: "strongpass1",
+    });
+
+    expect(loginResponse.status).toBe(200);
+    expect(loginResponse.body.data.user.email).toBe("newuser@example.com");
+  });
+
+  it("adds a stewardship membership after system creation", async () => {
+    const registerResponse = await request(createApp()).post("/api/v1/auth/register").send({
+      email: "steward@example.com",
+      password: "strongpass1",
+      handle: "steward",
+      displayName: "Steward",
+    });
+
+    const token = registerResponse.body.data.token;
+    const createResponse = await request(createApp())
+      .post("/api/v1/systems")
+      .set("x-session-token", token)
+      .send({
+        name: "Stewarded System",
+        slug: "stewarded-system",
+        subtitle: "A test worldview",
+        description: "This is a valid description for a newly created test system.",
+        systemType: "custom",
+        visibility: "public",
+        canonicalSummary: "A concise summary",
+        originStory: "A simple origin story",
+        governanceModel: "founder-stewarded",
+      });
+
+    const meResponse = await request(createApp()).get("/api/v1/me").set("x-session-token", token);
+
+    expect(createResponse.status).toBe(201);
+    expect(meResponse.status).toBe(200);
+    expect(meResponse.body.data.memberships).toContainEqual({
+      systemId: createResponse.body.data.system.id,
+      role: "steward",
+    });
   });
 });

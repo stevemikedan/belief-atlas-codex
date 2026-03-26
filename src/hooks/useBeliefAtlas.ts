@@ -1,5 +1,49 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
+import { clearSessionToken, setSessionToken } from "../lib/session";
+
+export const useMe = () =>
+  useQuery({
+    queryKey: ["me"],
+    queryFn: api.getMe,
+    retry: false,
+  });
+
+export const useRegister = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: api.register,
+    onSuccess: async (data) => {
+      setSessionToken(data.token);
+      await queryClient.invalidateQueries({ queryKey: ["me"] });
+    },
+  });
+};
+
+export const useLogin = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: api.login,
+    onSuccess: async (data) => {
+      setSessionToken(data.token);
+      await queryClient.invalidateQueries({ queryKey: ["me"] });
+    },
+  });
+};
+
+export const useLogout = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: api.logout,
+    onSuccess: async () => {
+      clearSessionToken();
+      await queryClient.invalidateQueries({ queryKey: ["me"] });
+    },
+  });
+};
 
 export const useFeaturedSystems = () =>
   useQuery({
