@@ -1,0 +1,119 @@
+import { z } from "zod";
+
+export const createSystemSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  slug: z
+    .string()
+    .trim()
+    .min(2)
+    .max(80)
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  subtitle: z.string().trim().max(160),
+  description: z.string().trim().min(10).max(2000),
+  systemType: z.enum([
+    "religious",
+    "philosophical",
+    "hybrid",
+    "political",
+    "speculative",
+    "fictional",
+    "custom",
+  ]),
+  visibility: z.enum(["public", "private", "unlisted"]),
+  canonicalSummary: z.string().trim().max(1000),
+  originStory: z.string().trim().max(2000),
+  governanceModel: z.string().trim().max(120),
+});
+
+export type CreateSystemInput = z.infer<typeof createSystemSchema>;
+
+export const createPageSchema = z.object({
+  systemId: z.string().uuid(),
+  title: z.string().trim().min(2).max(160),
+  slug: z
+    .string()
+    .trim()
+    .min(2)
+    .max(100)
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  pageType: z.enum([
+    "overview",
+    "doctrine",
+    "glossary",
+    "timeline",
+    "debate",
+    "founder_note",
+    "faq",
+    "essay",
+    "comparison",
+  ]),
+  body: z.string().trim().min(20).max(20000),
+  truthState: z.enum([
+    "canonical",
+    "interpretive",
+    "speculative",
+    "contested",
+    "deprecated",
+    "comparative",
+  ]),
+  status: z.enum(["draft", "submitted", "in_review", "approved", "published", "archived", "removed"]),
+});
+
+export type CreatePageInput = z.infer<typeof createPageSchema>;
+
+export const createNodeSchema = z.object({
+  systemId: z.string().uuid(),
+  nodeType: z.enum([
+    "concept",
+    "claim",
+    "principle",
+    "entity",
+    "practice",
+    "ritual",
+    "text",
+    "value",
+    "event",
+    "person",
+    "place",
+    "question",
+    "objection",
+    "interpretation",
+  ]),
+  title: z.string().trim().min(2).max(160),
+  slug: z
+    .string()
+    .trim()
+    .min(2)
+    .max(100)
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  summary: z.string().trim().max(500),
+  body: z.string().trim().min(20).max(20000),
+  truthState: z.enum([
+    "canonical",
+    "interpretive",
+    "speculative",
+    "contested",
+    "deprecated",
+    "comparative",
+  ]),
+  status: z.enum(["draft", "submitted", "in_review", "approved", "published", "archived", "removed"]),
+});
+
+export type CreateNodeInput = z.infer<typeof createNodeSchema>;
+
+export const createPostSchema = z.object({
+  communityId: z.string().uuid(),
+  title: z.string().trim().min(2).max(160),
+  body: z.string().trim().min(10).max(10000),
+  postType: z.enum([
+    "discussion",
+    "question",
+    "theory",
+    "critique",
+    "announcement",
+    "evidence",
+    "poll",
+  ]),
+});
+
+export type CreatePostInput = z.infer<typeof createPostSchema>;

@@ -288,12 +288,43 @@ h2 {
 }
 
 .search-form input,
-.compare-controls input {
+.compare-controls input,
+.field input,
+.field textarea,
+.field select {
   width: 100%;
   padding: 0.8rem 0.95rem;
   border: 1px solid rgba(29, 36, 48, 0.16);
   border-radius: 16px;
   background: rgba(255, 252, 246, 0.95);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.field textarea {
+  resize: vertical;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.field-error,
+.field-error-banner {
+  color: #7d2417;
+  font-size: 0.9rem;
+}
+
+.field-error-banner {
+  padding: 0.9rem 1rem;
+  border-radius: 16px;
+  background: rgba(125, 36, 23, 0.08);
 }
 
 .search-form {
@@ -305,6 +336,7 @@ h2 {
   .hero,
   .two-column,
   .content-grid,
+  .form-grid,
   .card-grid,
   .card-grid.two-up {
     grid-template-columns: 1fr;

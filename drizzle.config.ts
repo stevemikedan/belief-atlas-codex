@@ -1,4 +1,7 @@
+import { loadEnvironment } from "./db/env";
 import { defineConfig } from "drizzle-kit";
+
+loadEnvironment();
 
 const databaseUrl =
   process.env.DATABASE_URL ??

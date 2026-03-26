@@ -1,11 +1,16 @@
-import { useParams } from "react-router-dom";
+import { FormEvent, useState } from "react";
+import { Link, useParams } from "react-router-dom";
 import { EmptyState, ErrorState, LoadingState } from "../components/QueryStates";
-import { useCommunity } from "../hooks/useBeliefAtlas";
+import { useCommunity, useCreatePost } from "../hooks/useBeliefAtlas";
 
 export function CommunityDetailPage() {
   const { communitySlug = "" } = useParams();
   const community = useCommunity(communitySlug);
+  const createPost = useCreatePost();
   const data = community.data;
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   if (community.isLoading) {
     return (
@@ -25,19 +30,64 @@ export function CommunityDetailPage() {
     );
   }
 
+  const communityData = data;
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    setSubmitError(null);
+
+    if (title.trim().length < 2 || body.trim().length < 10) {
+      setSubmitError("Title and body need a bit more substance.");
+      return;
+    }
+
+    try {
+      await createPost.mutateAsync({
+        communityId: communityData.id,
+        title,
+        body,
+        postType: "discussion",
+      });
+      setTitle("");
+      setBody("");
+      await community.refetch();
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : "Unable to create post.");
+    }
+  }
+
   return (
     <section className="stack-lg">
       <div className="panel stack">
         <span className="eyebrow">{data.scope}</span>
-        <h1>{data.title}</h1>
-        <p>{data.description}</p>
+        <h1>{communityData.title}</h1>
+        <p>{communityData.description}</p>
       </div>
-      {data.posts.length ? (
+      <form className="panel stack" onSubmit={onSubmit}>
+        <span className="eyebrow">Start A Thread</span>
+        <label className="field">
+          <span>Title</span>
+          <input aria-label="Post Title" value={title} onChange={(event) => setTitle(event.target.value)} />
+        </label>
+        <label className="field">
+          <span>Body</span>
+          <textarea aria-label="Post Body" rows={4} value={body} onChange={(event) => setBody(event.target.value)} />
+        </label>
+        {submitError ? <div className="field-error-banner">{submitError}</div> : null}
+        <div className="hero-actions">
+          <button type="submit" className="button button-primary" disabled={createPost.isPending}>
+            {createPost.isPending ? "Posting..." : "Create post"}
+          </button>
+        </div>
+      </form>
+      {communityData.posts.length ? (
         <div className="stack">
-          {data.posts.map((post) => (
+          {communityData.posts.map((post) => (
             <article key={post.id} className="card">
               <div className="card-header">
-                <strong>{post.title}</strong>
+                <strong>
+                  <Link to={`/posts/${post.id}`}>{post.title}</Link>
+                </strong>
                 <span className="muted">{post.author}</span>
               </div>
               <p>{post.excerpt}</p>

@@ -1,3 +1,10 @@
+import type {
+  CreateNodeInput,
+  CreatePageInput,
+  CreatePostInput,
+  CreateSystemInput,
+} from "./validation";
+
 export type ApiEnvelope<T> = {
   data: T;
   meta?: Record<string, unknown>;
@@ -13,15 +20,63 @@ async function request<T>(path: string): Promise<T> {
   return json.data;
 }
 
+async function mutate<T>(path: string, options: RequestInit): Promise<T> {
+  const response = await fetch(path, {
+    headers: {
+      "Content-Type": "application/json",
+      ...(options.headers ?? {}),
+    },
+    ...options,
+  });
+
+  const json = await response.json();
+
+  if (!response.ok) {
+    throw new Error(json.error?.message ?? `Request failed: ${response.status}`);
+  }
+
+  return (json as ApiEnvelope<T>).data;
+}
+
 export const api = {
   getFeaturedSystems: () =>
     request<{ systems: SystemSummary[] }>("/api/v1/systems/featured"),
   getSystems: () => request<SystemSummary[]>("/api/v1/systems"),
+  createSystem: (input: CreateSystemInput) =>
+    mutate<{
+      system: Pick<SystemSummary, "id" | "slug" | "name">;
+      membership: { role: "steward" };
+    }>("/api/v1/systems", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  createPage: (input: CreatePageInput) =>
+    mutate<{
+      page: { id: string; slug: string; status: string; truthState: string };
+    }>(`/api/v1/systems/${input.systemId}/pages`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  createNode: (input: CreateNodeInput) =>
+    mutate<{
+      node: { id: string; slug: string; status: string; truthState: string };
+    }>(`/api/v1/systems/${input.systemId}/nodes`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  createPost: (input: CreatePostInput) =>
+    mutate<{
+      post: { id: string; title: string; postType: string };
+    }>(`/api/v1/communities/${input.communityId}/posts`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
   getSystem: (slug: string) => request<SystemDetail>(`/api/v1/systems/${slug}`),
   getPage: (slug: string) => request<PageDetail>(`/api/v1/pages/${slug}`),
   getNode: (id: string) => request<NodeDetail>(`/api/v1/nodes/${id}`),
   getCommunities: () => request<CommunitySummary[]>("/api/v1/communities"),
   getCommunity: (slug: string) => request<CommunityDetail>(`/api/v1/communities/${slug}`),
+  getPost: (id: string) => request<PostDetail>(`/api/v1/posts/${id}`),
   search: (q: string) => request<SearchResult>(`/api/v1/search?q=${encodeURIComponent(q)}`),
   compare: (left: string, right: string) =>
     request<CompareResult>(`/api/v1/compare?left=${encodeURIComponent(left)}&right=${encodeURIComponent(right)}`),
@@ -135,6 +190,23 @@ export type CommunityDetail = CommunitySummary & {
     title: string;
     excerpt: string;
     author: string;
+  }[];
+};
+
+export type PostDetail = {
+  id: string;
+  title: string;
+  body: string;
+  postType: string;
+  author: string;
+  community: {
+    slug: string;
+    title: string;
+  };
+  comments: {
+    id: string;
+    author: string;
+    body: string;
   }[];
 };
 

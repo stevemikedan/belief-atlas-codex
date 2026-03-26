@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
 
 export const useFeaturedSystems = () =>
@@ -12,6 +12,59 @@ export const useSystems = () =>
     queryKey: ["systems"],
     queryFn: api.getSystems,
   });
+
+export const useCreateSystem = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: api.createSystem,
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["systems"] }),
+        queryClient.invalidateQueries({ queryKey: ["featured-systems"] }),
+      ]);
+    },
+  });
+};
+
+export const useCreatePage = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: api.createPage,
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["systems"] }),
+        queryClient.invalidateQueries({ queryKey: ["featured-systems"] }),
+      ]);
+    },
+  });
+};
+
+export const useCreateNode = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: api.createNode,
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["systems"] }),
+        queryClient.invalidateQueries({ queryKey: ["featured-systems"] }),
+      ]);
+    },
+  });
+};
+
+export const useCreatePost = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: api.createPost,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["communities"] });
+    },
+  });
+};
 
 export const useSystem = (slug: string) =>
   useQuery({
@@ -41,6 +94,12 @@ export const useCommunity = (slug: string) =>
   useQuery({
     queryKey: ["community", slug],
     queryFn: () => api.getCommunity(slug),
+  });
+
+export const usePost = (id: string) =>
+  useQuery({
+    queryKey: ["post", id],
+    queryFn: () => api.getPost(id),
   });
 
 export const useSearch = (query: string) =>

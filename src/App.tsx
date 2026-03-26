@@ -4,11 +4,15 @@ import { PlaceholderPage } from "./components/PlaceholderPage";
 import { AtlasPage } from "./pages/AtlasPage";
 import { CommunitiesPage } from "./pages/CommunitiesPage";
 import { CommunityDetailPage } from "./pages/CommunityDetailPage";
+import { CreateNodePage } from "./pages/CreateNodePage";
+import { CreatePagePage } from "./pages/CreatePagePage";
 import { ComparePage } from "./pages/ComparePage";
+import { CreateSystemPage } from "./pages/CreateSystemPage";
 import { ExplorePage } from "./pages/ExplorePage";
 import { HomePage } from "./pages/HomePage";
 import { NodeDetailPage } from "./pages/NodeDetailPage";
 import { PageDetailPage } from "./pages/PageDetailPage";
+import { PostDetailPage } from "./pages/PostDetailPage";
 import { SearchPage } from "./pages/SearchPage";
 import { SystemDetailPage } from "./pages/SystemDetailPage";
 import { SystemsPage } from "./pages/SystemsPage";
@@ -35,15 +39,15 @@ export function App() {
         <Route path="/communities" element={<CommunitiesPage />} />
         <Route path="/communities/:communitySlug" element={<CommunityDetailPage />} />
         <Route path="/search" element={<SearchPage />} />
-        <Route path="/posts/:postId" element={<PlaceholderPage title="Post" description="Thread detail will land with the discussion layer." />} />
+        <Route path="/posts/:postId" element={<PostDetailPage />} />
         <Route path="/login" element={<PlaceholderPage title="Login" description="Authentication screens will connect to the auth API contract next." />} />
         <Route path="/register" element={<PlaceholderPage title="Register" description="Registration will validate email, password, and handle uniqueness." />} />
         <Route path="/dashboard" element={<PlaceholderPage title="Dashboard" description="Creator and moderator workflows will live here." />} />
         <Route path="/dashboard/systems/:systemId" element={<PlaceholderPage title="System Dashboard" description="System-scoped editorial controls are scaffolded for a later pass." />} />
         <Route path="/dashboard/moderation" element={<PlaceholderPage title="Moderation" description="Reports and moderation actions will be wired to backend tables later." />} />
-        <Route path="/create/system" element={<PlaceholderPage title="Create System" description="System creation will follow the system contract from the spec pack." />} />
-        <Route path="/create/page" element={<PlaceholderPage title="Create Page" description="Page editing will be markdown-first with revision history." />} />
-        <Route path="/create/node" element={<PlaceholderPage title="Create Node" description="Node creation will support truth-state and link composition." />} />
+        <Route path="/create/system" element={<CreateSystemPage />} />
+        <Route path="/create/page" element={<CreatePagePage />} />
+        <Route path="/create/node" element={<CreateNodePage />} />
         <Route path="/settings/profile" element={<PlaceholderPage title="Profile Settings" description="Public profile controls and geo-affinity privacy settings go here." />} />
         <Route path="/settings/privacy" element={<PlaceholderPage title="Privacy Settings" description="Privacy controls will align with the geo-signal model from the DB spec." />} />
         <Route path="/notifications" element={<PlaceholderPage title="Notifications" description="Notification feeds will arrive with user-specific data wiring." />} />

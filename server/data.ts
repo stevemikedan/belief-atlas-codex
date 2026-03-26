@@ -8,7 +8,7 @@ import type {
 
 export const systems: SystemDetailRecord[] = [
   {
-    id: "11111111-1111-1111-1111-111111111111",
+    id: "11111111-1111-4111-8111-111111111111",
     slug: "alt-theism",
     name: "Alt-Theism",
     subtitle: "A recursive spiritual framework",
@@ -32,8 +32,8 @@ export const systems: SystemDetailRecord[] = [
       { slug: "alt-theism-doctrine", title: "Doctrine", pageType: "doctrine", truthState: "interpretive" }
     ],
     featuredNodes: [
-      { id: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", title: "Recursive selfhood", nodeType: "concept", truthState: "canonical" },
-      { id: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", title: "Ritual memory", nodeType: "practice", truthState: "interpretive" }
+      { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", title: "Recursive selfhood", nodeType: "concept", truthState: "canonical" },
+      { id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", title: "Ritual memory", nodeType: "practice", truthState: "interpretive" }
     ],
     debates: [
       { id: "debate-1", title: "Does ritual create truth or reveal it?", summary: "Core debate on whether ritual has generative or descriptive authority." }
@@ -49,7 +49,7 @@ export const systems: SystemDetailRecord[] = [
     ]
   },
   {
-    id: "22222222-2222-2222-2222-222222222222",
+    id: "22222222-2222-4222-8222-222222222222",
     slug: "civic-pluralism",
     name: "Civic Pluralism",
     subtitle: "A public ethics of overlap and coexistence",
@@ -73,8 +73,8 @@ export const systems: SystemDetailRecord[] = [
       { slug: "civic-pluralism-faq", title: "FAQ", pageType: "faq", truthState: "interpretive" }
     ],
     featuredNodes: [
-      { id: "cccccccc-cccc-cccc-cccc-cccccccccccc", title: "Reciprocity", nodeType: "principle", truthState: "canonical" },
-      { id: "dddddddd-dddd-dddd-dddd-dddddddddddd", title: "Protected dissent", nodeType: "claim", truthState: "contested" }
+      { id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", title: "Reciprocity", nodeType: "principle", truthState: "canonical" },
+      { id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", title: "Protected dissent", nodeType: "claim", truthState: "contested" }
     ],
     debates: [
       { id: "debate-2", title: "Can pluralism defend itself without becoming coercive?", summary: "Debate on limits of tolerance and civic enforcement." }
@@ -120,7 +120,7 @@ export const pages: PageRecord[] = [
 
 export const nodes: NodeRecord[] = [
   {
-    id: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+    id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
     title: "Recursive selfhood",
     body: "A concept describing the self as both observer and participant in belief formation.",
     nodeType: "concept",
@@ -135,7 +135,7 @@ export const nodes: NodeRecord[] = [
     ]
   },
   {
-    id: "cccccccc-cccc-cccc-cccc-cccccccccccc",
+    id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
     title: "Reciprocity",
     body: "A principle that mutual obligation constrains legitimate power in plural settings.",
     nodeType: "principle",
@@ -152,7 +152,7 @@ export const nodes: NodeRecord[] = [
 
 export const communities: CommunityDetailRecord[] = [
   {
-    id: "33333333-3333-3333-3333-333333333333",
+    id: "33333333-3333-4333-8333-333333333333",
     slug: "alt-theism-forum",
     title: "Alt-Theism Forum",
     description: "Discussion around practice, canon revisions, and branch interpretation.",
@@ -164,7 +164,7 @@ export const communities: CommunityDetailRecord[] = [
     ]
   },
   {
-    id: "44444444-4444-4444-4444-444444444444",
+    id: "44444444-4444-4444-8444-444444444444",
     slug: "civic-pluralism-hall",
     title: "Civic Pluralism Hall",
     description: "Debates and comparative discussion around public ethics and institutions.",

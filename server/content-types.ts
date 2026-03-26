@@ -114,14 +114,162 @@ export type AtlasSummaryRecord = {
   }[];
 };
 
+export type CreateSystemInput = {
+  name: string;
+  slug: string;
+  subtitle: string;
+  description: string;
+  systemType:
+    | "religious"
+    | "philosophical"
+    | "hybrid"
+    | "political"
+    | "speculative"
+    | "fictional"
+    | "custom";
+  visibility: "public" | "private" | "unlisted";
+  canonicalSummary: string;
+  originStory: string;
+  governanceModel: string;
+};
+
+export type CreatePageInput = {
+  systemId: string;
+  title: string;
+  slug: string;
+  pageType:
+    | "overview"
+    | "doctrine"
+    | "glossary"
+    | "timeline"
+    | "debate"
+    | "founder_note"
+    | "faq"
+    | "essay"
+    | "comparison";
+  body: string;
+  truthState:
+    | "canonical"
+    | "interpretive"
+    | "speculative"
+    | "contested"
+    | "deprecated"
+    | "comparative";
+  status:
+    | "draft"
+    | "submitted"
+    | "in_review"
+    | "approved"
+    | "published"
+    | "archived"
+    | "removed";
+};
+
+export type CreateNodeInput = {
+  systemId: string;
+  nodeType:
+    | "concept"
+    | "claim"
+    | "principle"
+    | "entity"
+    | "practice"
+    | "ritual"
+    | "text"
+    | "value"
+    | "event"
+    | "person"
+    | "place"
+    | "question"
+    | "objection"
+    | "interpretation";
+  title: string;
+  slug: string;
+  summary: string;
+  body: string;
+  truthState:
+    | "canonical"
+    | "interpretive"
+    | "speculative"
+    | "contested"
+    | "deprecated"
+    | "comparative";
+  status:
+    | "draft"
+    | "submitted"
+    | "in_review"
+    | "approved"
+    | "published"
+    | "archived"
+    | "removed";
+};
+
+export type CreatePostInput = {
+  communityId: string;
+  title: string;
+  body: string;
+  postType:
+    | "discussion"
+    | "question"
+    | "theory"
+    | "critique"
+    | "announcement"
+    | "evidence"
+    | "poll";
+};
+
+export type PostDetailRecord = {
+  id: string;
+  title: string;
+  body: string;
+  postType: string;
+  author: string;
+  community: {
+    slug: string;
+    title: string;
+  };
+  comments: {
+    id: string;
+    author: string;
+    body: string;
+  }[];
+};
+
 export interface ContentService {
   listSystems(): Promise<SystemSummaryRecord[]>;
   listFeaturedSystems(): Promise<{ systems: SystemSummaryRecord[] }>;
+  createSystem(input: CreateSystemInput): Promise<{
+    system: Pick<SystemSummaryRecord, "id" | "slug" | "name">;
+    membership: { role: "steward" };
+  }>;
+  createPage(input: CreatePageInput): Promise<{
+    page: {
+      id: string;
+      slug: string;
+      status: string;
+      truthState: string;
+    };
+  }>;
+  createNode(input: CreateNodeInput): Promise<{
+    node: {
+      id: string;
+      slug: string;
+      status: string;
+      truthState: string;
+    };
+  }>;
+  createPost(input: CreatePostInput): Promise<{
+    post: {
+      id: string;
+      title: string;
+      postType: string;
+    };
+  }>;
   getSystemBySlug(slug: string): Promise<SystemDetailRecord | null>;
   getPageBySlug(slug: string): Promise<PageRecord | null>;
   getNodeById(id: string): Promise<NodeRecord | null>;
   listCommunities(): Promise<CommunitySummaryRecord[]>;
   getCommunityBySlug(slug: string): Promise<CommunityDetailRecord | null>;
+  getPostById(id: string): Promise<PostDetailRecord | null>;
   search(query: string): Promise<{
     query: string;
     systems: SystemSummaryRecord[];

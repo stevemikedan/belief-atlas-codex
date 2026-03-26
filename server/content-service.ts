@@ -1,6 +1,8 @@
 import { and, count, desc, eq, sql } from "drizzle-orm";
 import { createDb } from "../db/client";
+import { loadEnvironment } from "../db/env";
 import {
+  comments as commentsTable,
   communities as communitiesTable,
   follows as followsTable,
   links as linksTable,
@@ -8,24 +10,37 @@ import {
   pages as pagesTable,
   posts as postsTable,
   systems as systemsTable,
+  systemMemberships as systemMembershipsTable,
 } from "../db/schema";
 import { atlas, communities, nodes, pages, systems } from "./data";
 import type {
   CommunityDetailRecord,
   CommunitySummaryRecord,
   ContentService,
+  CreatePostInput,
+  CreateNodeInput,
+  CreatePageInput,
+  CreateSystemInput,
   NodeRecord,
   PageRecord,
+  PostDetailRecord,
   SystemDetailRecord,
   SystemSummaryRecord,
 } from "./content-types";
 
 export function createContentService(): ContentService {
+  loadEnvironment();
+
   if (!process.env.DATABASE_URL) {
     return createMockContentService();
   }
 
   return createDatabaseContentService();
+}
+
+export function getContentServiceMode() {
+  loadEnvironment();
+  return process.env.DATABASE_URL ? "database" : "mock";
 }
 
 function createMockContentService(): ContentService {
@@ -35,6 +50,173 @@ function createMockContentService(): ContentService {
     },
     async listFeaturedSystems() {
       return { systems: systems.map(toSystemSummary) };
+    },
+    async createSystem(input) {
+      const existing = systems.find((item) => item.slug === input.slug);
+      if (existing) {
+        throw new Error("A system with that slug already exists.");
+      }
+
+      const id = crypto.randomUUID();
+      const created: SystemDetailRecord = {
+        id,
+        slug: input.slug,
+        name: input.name,
+        subtitle: input.subtitle,
+        description: input.description,
+        systemType: input.systemType,
+        status: "draft",
+        visibility: input.visibility,
+        truthState: "canonical",
+        canonicalSummary: input.canonicalSummary,
+        originStory: input.originStory,
+        governanceModel: input.governanceModel,
+        featuredNodeTitles: [],
+        stats: {
+          pages: 0,
+          nodes: 0,
+          communities: 0,
+          followers: 0,
+        },
+        featuredPages: [],
+        featuredNodes: [],
+        debates: [],
+        community: {
+          slug: `${input.slug}-community`,
+          title: `${input.name} Community`,
+          postCount: 0,
+        },
+        atlasSnapshot: [],
+      };
+
+      systems.unshift(created);
+
+      return {
+        system: {
+          id,
+          slug: created.slug,
+          name: created.name,
+        },
+        membership: {
+          role: "steward",
+        },
+      };
+    },
+    async createPage(input) {
+      const existing = pages.find(
+        (item) => item.slug === input.slug && item.system.slug === systems.find((s) => s.id === input.systemId)?.slug,
+      );
+      if (existing) {
+        throw new Error("A page with that slug already exists.");
+      }
+
+      const system = systems.find((item) => item.id === input.systemId);
+      if (!system) {
+        throw new Error("System not found.");
+      }
+
+      const id = crypto.randomUUID();
+      pages.unshift({
+        slug: input.slug,
+        title: input.title,
+        body: input.body,
+        pageType: input.pageType,
+        truthState: normalizeTruthState(input.truthState),
+        updatedAt: new Date().toISOString().slice(0, 10),
+        system: {
+          slug: system.slug,
+          name: system.name,
+        },
+      });
+
+      system.stats.pages += 1;
+      system.featuredPages.unshift({
+        slug: input.slug,
+        title: input.title,
+        pageType: input.pageType,
+        truthState: normalizeTruthState(input.truthState),
+      });
+      system.featuredPages = system.featuredPages.slice(0, 3);
+
+      return {
+        page: {
+          id,
+          slug: input.slug,
+          status: input.status,
+          truthState: input.truthState,
+        },
+      };
+    },
+    async createNode(input) {
+      const system = systems.find((item) => item.id === input.systemId);
+      if (!system) {
+        throw new Error("System not found.");
+      }
+
+      const existing = nodes.find(
+        (item) =>
+          item.system.slug === system.slug &&
+          item.title.toLowerCase().replace(/\s+/g, "-") === input.slug,
+      );
+      if (existing) {
+        throw new Error("A node with that slug already exists.");
+      }
+
+      const id = crypto.randomUUID();
+      nodes.unshift({
+        id,
+        title: input.title,
+        body: input.body,
+        nodeType: input.nodeType,
+        truthState: normalizeTruthState(input.truthState),
+        system: {
+          slug: system.slug,
+          name: system.name,
+        },
+        links: [],
+      });
+
+      system.stats.nodes += 1;
+      system.featuredNodes.unshift({
+        id,
+        title: input.title,
+        nodeType: input.nodeType,
+        truthState: normalizeTruthState(input.truthState),
+      });
+      system.featuredNodes = system.featuredNodes.slice(0, 3);
+      system.featuredNodeTitles = system.featuredNodes.map((item) => item.title);
+
+      return {
+        node: {
+          id,
+          slug: input.slug,
+          status: input.status,
+          truthState: input.truthState,
+        },
+      };
+    },
+    async createPost(input) {
+      const community = communities.find((item) => item.id === input.communityId);
+      if (!community) {
+        throw new Error("Community not found.");
+      }
+
+      const id = crypto.randomUUID();
+      community.posts.unshift({
+        id,
+        title: input.title,
+        excerpt: input.body.slice(0, 140),
+        author: "Belief Atlas Admin",
+      });
+      community.postCount = community.posts.length;
+
+      return {
+        post: {
+          id,
+          title: input.title,
+          postType: input.postType,
+        },
+      };
     },
     async getSystemBySlug(slug) {
       return systems.find((item) => item.slug === slug) ?? null;
@@ -50,6 +232,27 @@ function createMockContentService(): ContentService {
     },
     async getCommunityBySlug(slug) {
       return communities.find((item) => item.slug === slug) ?? null;
+    },
+    async getPostById(id) {
+      const community = communities.find((item) => item.posts.some((post) => post.id === id));
+      const post = community?.posts.find((item) => item.id === id);
+
+      if (!community || !post) {
+        return null;
+      }
+
+      return {
+        id: post.id,
+        title: post.title,
+        body: post.excerpt,
+        postType: "discussion",
+        author: post.author,
+        community: {
+          slug: community.slug,
+          title: community.title,
+        },
+        comments: [],
+      };
     },
     async search(query) {
       const lowered = query.toLowerCase();
@@ -191,6 +394,145 @@ function createDatabaseContentService(): ContentService {
     },
     async listFeaturedSystems() {
       return { systems: await this.listSystems() };
+    },
+    async createSystem(input: CreateSystemInput) {
+      const existing = await db.query.systems.findFirst({
+        where: eq(systemsTable.slug, input.slug),
+      });
+
+      if (existing) {
+        throw new Error("A system with that slug already exists.");
+      }
+
+      const founderUserId = "00000000-0000-4000-8000-000000000001";
+      const inserted = await db
+        .insert(systemsTable)
+        .values({
+          slug: input.slug,
+          name: input.name,
+          subtitle: input.subtitle,
+          description: input.description,
+          founderUserId,
+          status: "draft",
+          visibility: input.visibility,
+          systemType: input.systemType,
+          canonicalSummary: input.canonicalSummary,
+          originStory: input.originStory,
+          governanceModel: input.governanceModel,
+        })
+        .returning({
+          id: systemsTable.id,
+          slug: systemsTable.slug,
+          name: systemsTable.name,
+        });
+
+      const system = inserted[0];
+
+      await db.insert(systemMembershipsTable).values({
+        systemId: system.id,
+        userId: founderUserId,
+        role: "steward",
+      });
+
+      return {
+        system,
+        membership: {
+          role: "steward",
+        },
+      };
+    },
+    async createPage(input: CreatePageInput) {
+      const existing = await db.query.pages.findFirst({
+        where: and(eq(pagesTable.systemId, input.systemId), eq(pagesTable.slug, input.slug)),
+      });
+
+      if (existing) {
+        throw new Error("A page with that slug already exists.");
+      }
+
+      const authorId = "00000000-0000-4000-8000-000000000001";
+      const inserted = await db
+        .insert(pagesTable)
+        .values({
+          systemId: input.systemId,
+          title: input.title,
+          slug: input.slug,
+          pageType: input.pageType,
+          body: input.body,
+          truthState: input.truthState,
+          status: input.status,
+          authoredBy: authorId,
+          updatedBy: authorId,
+        })
+        .returning({
+          id: pagesTable.id,
+          slug: pagesTable.slug,
+          status: pagesTable.status,
+          truthState: pagesTable.truthState,
+        });
+
+      return { page: inserted[0] };
+    },
+    async createNode(input: CreateNodeInput) {
+      const existing = await db.query.nodes.findFirst({
+        where: and(eq(nodesTable.systemId, input.systemId), eq(nodesTable.slug, input.slug)),
+      });
+
+      if (existing) {
+        throw new Error("A node with that slug already exists.");
+      }
+
+      const authorId = "00000000-0000-4000-8000-000000000001";
+      const inserted = await db
+        .insert(nodesTable)
+        .values({
+          systemId: input.systemId,
+          nodeType: input.nodeType,
+          title: input.title,
+          slug: input.slug,
+          summary: input.summary,
+          body: input.body,
+          truthState: input.truthState,
+          status: input.status,
+          createdBy: authorId,
+          updatedBy: authorId,
+        })
+        .returning({
+          id: nodesTable.id,
+          slug: nodesTable.slug,
+          status: nodesTable.status,
+          truthState: nodesTable.truthState,
+        });
+
+      return { node: inserted[0] };
+    },
+    async createPost(input: CreatePostInput) {
+      const community = await db.query.communities.findFirst({
+        where: eq(communitiesTable.id, input.communityId),
+      });
+
+      if (!community) {
+        throw new Error("Community not found.");
+      }
+
+      const authorId = "00000000-0000-4000-8000-000000000001";
+      const inserted = await db
+        .insert(postsTable)
+        .values({
+          communityId: input.communityId,
+          authorId,
+          title: input.title,
+          body: input.body,
+          postType: input.postType,
+          status: "published",
+        })
+        .returning({
+          id: postsTable.id,
+          title: postsTable.title,
+          postType: postsTable.postType,
+        });
+
+      return { post: inserted[0] };
     },
     async getSystemBySlug(slug) {
       const system = await db.query.systems.findFirst({
@@ -439,6 +781,47 @@ function createDatabaseContentService(): ContentService {
         posts: rows.map((item) => ({
           ...item,
           excerpt: item.excerpt.slice(0, 140),
+        })),
+      };
+    },
+    async getPostById(id) {
+      const post = await db.query.posts.findFirst({
+        where: eq(postsTable.id, id),
+      });
+
+      if (!post) {
+        return null;
+      }
+
+      const [community, comments] = await Promise.all([
+        db.query.communities.findFirst({
+          where: eq(communitiesTable.id, post.communityId),
+        }),
+        db
+          .select({
+            id: commentsTable.id,
+            body: commentsTable.body,
+            author: sql<string>`'Unknown'`,
+          })
+          .from(commentsTable)
+          .where(eq(commentsTable.postId, post.id))
+          .orderBy(desc(commentsTable.createdAt)),
+      ]);
+
+      return {
+        id: post.id,
+        title: post.title,
+        body: post.body,
+        postType: post.postType,
+        author: "Belief Atlas Admin",
+        community: {
+          slug: community?.slug ?? "",
+          title: community?.title ?? "",
+        },
+        comments: comments.map((item) => ({
+          id: item.id,
+          author: item.author,
+          body: item.body,
         })),
       };
     },

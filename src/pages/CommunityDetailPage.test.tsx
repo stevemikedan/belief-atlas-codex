@@ -1,0 +1,95 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { CommunityDetailPage } from "./CommunityDetailPage";
+
+describe("CommunityDetailPage", () => {
+  it("creates a post and renders the updated thread list", async () => {
+    const user = userEvent.setup();
+    let posts = [
+      {
+        id: "post-1",
+        title: "Existing Thread",
+        excerpt: "Existing excerpt",
+        author: "Anika",
+      },
+    ];
+
+    global.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+
+      if (url.endsWith("/api/v1/communities/alt-theism-forum") && !init?.method) {
+        return new Response(
+          JSON.stringify({
+            data: {
+              id: "33333333-3333-4333-8333-333333333333",
+              slug: "alt-theism-forum",
+              title: "Alt-Theism Forum",
+              description: "Discussion around practice, canon revisions, and branch interpretation.",
+              scope: "system",
+              postCount: posts.length,
+              posts,
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+
+      if (
+        url.endsWith("/api/v1/communities/33333333-3333-4333-8333-333333333333/posts") &&
+        init?.method === "POST"
+      ) {
+        posts = [
+          {
+            id: "post-2",
+            title: "Fresh Thread",
+            excerpt: "New discussion excerpt",
+            author: "Belief Atlas Admin",
+          },
+          ...posts,
+        ];
+
+        return new Response(
+          JSON.stringify({
+            data: {
+              post: {
+                id: "post-2",
+                title: "Fresh Thread",
+                postType: "discussion",
+              },
+            },
+          }),
+          { status: 201, headers: { "Content-Type": "application/json" } },
+        );
+      }
+
+      throw new Error(`Unhandled fetch in test: ${url}`);
+    }) as typeof fetch;
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={["/communities/alt-theism-forum"]}>
+          <Routes>
+            <Route path="/communities/:communitySlug" element={<CommunityDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText("Existing Thread")).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Post Title"), "Fresh Thread");
+    await user.type(
+      screen.getByLabelText("Post Body"),
+      "This is a valid new discussion body for the community thread test.",
+    );
+    await user.click(screen.getByRole("button", { name: /create post/i }));
+
+    expect(await screen.findByText("Fresh Thread")).toBeInTheDocument();
+  });
+});

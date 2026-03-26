@@ -1,12 +1,14 @@
 import { createDb } from "./client";
+import { loadEnvironment } from "./env";
 import { communities, nodes, pages, systemMemberships, systems, users } from "./schema";
 
 async function seed() {
+  loadEnvironment();
   const db = createDb();
 
-  const adminId = "00000000-0000-0000-0000-000000000001";
-  const altTheismId = "11111111-1111-1111-1111-111111111111";
-  const civicPluralismId = "22222222-2222-2222-2222-222222222222";
+  const adminId = "00000000-0000-4000-8000-000000000001";
+  const altTheismId = "11111111-1111-4111-8111-111111111111";
+  const civicPluralismId = "22222222-2222-4222-8222-222222222222";
 
   await db.insert(users).values({
     id: adminId,
@@ -54,13 +56,13 @@ async function seed() {
 
   await db.insert(systemMemberships).values([
     {
-      id: "50000000-0000-0000-0000-000000000001",
+        id: "50000000-0000-4000-8000-000000000001",
       systemId: altTheismId,
       userId: adminId,
       role: "steward",
     },
     {
-      id: "50000000-0000-0000-0000-000000000002",
+        id: "50000000-0000-4000-8000-000000000002",
       systemId: civicPluralismId,
       userId: adminId,
       role: "steward",
@@ -69,7 +71,7 @@ async function seed() {
 
   await db.insert(pages).values([
     {
-      id: "60000000-0000-0000-0000-000000000001",
+      id: "60000000-0000-4000-8000-000000000001",
       systemId: altTheismId,
       slug: "alt-theism-overview",
       title: "Alt-Theism Overview",
@@ -82,7 +84,7 @@ async function seed() {
       updatedBy: adminId,
     },
     {
-      id: "60000000-0000-0000-0000-000000000002",
+      id: "60000000-0000-4000-8000-000000000002",
       systemId: civicPluralismId,
       slug: "civic-pluralism-overview",
       title: "Civic Pluralism Overview",
@@ -98,7 +100,7 @@ async function seed() {
 
   await db.insert(nodes).values([
     {
-      id: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
       systemId: altTheismId,
       nodeType: "concept",
       slug: "recursive-selfhood",
@@ -111,7 +113,7 @@ async function seed() {
       updatedBy: adminId,
     },
     {
-      id: "cccccccc-cccc-cccc-cccc-cccccccccccc",
+      id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
       systemId: civicPluralismId,
       nodeType: "principle",
       slug: "reciprocity",
@@ -128,7 +130,7 @@ async function seed() {
 
   await db.insert(communities).values([
     {
-      id: "33333333-3333-3333-3333-333333333333",
+      id: "33333333-3333-4333-8333-333333333333",
       slug: "alt-theism-forum",
       title: "Alt-Theism Forum",
       description: "Discussion around practice, canon revisions, and branch interpretation.",
@@ -138,7 +140,7 @@ async function seed() {
       visibility: "public",
     },
     {
-      id: "44444444-4444-4444-4444-444444444444",
+      id: "44444444-4444-4444-8444-444444444444",
       slug: "civic-pluralism-hall",
       title: "Civic Pluralism Hall",
       description: "Debates and comparative discussion around public ethics and institutions.",
