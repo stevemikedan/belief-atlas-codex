@@ -441,6 +441,7 @@ export const nodes: NodeRecord[] = [
         systemName: "Alt-Theism",
         crossSystem: false,
         relationship: "supports",
+        rationale: null,
       },
       {
         id: "link-2",
@@ -453,7 +454,8 @@ export const nodes: NodeRecord[] = [
         systemName: "Civic Pluralism",
         crossSystem: true,
         relationship: "analogous_to",
-      }
+        rationale: null,
+      },
     ]
   },
   {
@@ -490,7 +492,8 @@ export const nodes: NodeRecord[] = [
         systemName: "Alt-Theism",
         crossSystem: false,
         relationship: "supports",
-      }
+        rationale: null,
+      },
     ]
   },
   {
@@ -527,7 +530,8 @@ export const nodes: NodeRecord[] = [
         systemName: "Civic Pluralism",
         crossSystem: false,
         relationship: "depends_on",
-      }
+        rationale: null,
+      },
     ]
   },
   {
@@ -564,7 +568,8 @@ export const nodes: NodeRecord[] = [
         systemName: "Civic Pluralism",
         crossSystem: false,
         relationship: "depends_on",
-      }
+        rationale: null,
+      },
     ]
   }
 ];

@@ -33,6 +33,7 @@ import type {
   NodeRecord,
   PageRecord,
   PostDetailRecord,
+  UpdateLinkInput,
   UpdateNodeInput,
   UpdatePageInput,
   SystemDetailRecord,
@@ -407,6 +408,9 @@ function createMockContentService(): ContentService {
         throw new Error("Node not found.");
       }
 
+      validateLinkEndpoints(input.sourceNodeId, input.targetNodeId);
+      assertNoConflictingMockLink(input.sourceNodeId, input.targetNodeId);
+
       const linkId = crypto.randomUUID();
       source.links.unshift({
         id: linkId,
@@ -419,6 +423,7 @@ function createMockContentService(): ContentService {
         systemName: target.system.name,
         crossSystem: source.system.id !== target.system.id,
         relationship: input.relationship,
+        rationale: input.rationale || null,
       });
 
       return {
@@ -427,6 +432,31 @@ function createMockContentService(): ContentService {
           sourceNodeId: source.id,
           targetNodeId: target.id,
           relationship: input.relationship,
+          rationale: input.rationale || null,
+        },
+      };
+    },
+    async updateLink(input: UpdateLinkInput, _actorUserId: string) {
+      const source = nodes.find((item) => item.id === input.sourceNodeId);
+      if (!source) {
+        throw new Error("Node not found.");
+      }
+
+      const existing = source.links.find((link) => link.id === input.linkId);
+      if (!existing) {
+        throw new Error("Relationship not found.");
+      }
+
+      existing.relationship = input.relationship;
+      existing.rationale = input.rationale || null;
+
+      return {
+        link: {
+          id: existing.id,
+          sourceNodeId: source.id,
+          targetNodeId: existing.nodeId,
+          relationship: existing.relationship,
+          rationale: existing.rationale,
         },
       };
     },
@@ -1197,6 +1227,9 @@ function createDatabaseContentService(): ContentService {
         throw new Error("Node not found.");
       }
 
+      validateLinkEndpoints(input.sourceNodeId, input.targetNodeId);
+      await assertNoConflictingDatabaseLink(db, input.sourceNodeId, input.targetNodeId);
+
       const inserted = await db
         .insert(linksTable)
         .values({
@@ -1218,7 +1251,41 @@ function createDatabaseContentService(): ContentService {
           sourceNodeId: input.sourceNodeId,
           targetNodeId: input.targetNodeId,
           relationship: input.relationship,
+          rationale: input.rationale || null,
         },
+      };
+    },
+    async updateLink(input: UpdateLinkInput, _actorUserId: string) {
+      const existing = await db.query.links.findFirst({
+        where: and(
+          eq(linksTable.id, input.linkId),
+          eq(linksTable.sourceEntityType, "node"),
+          eq(linksTable.sourceEntityId, input.sourceNodeId),
+          eq(linksTable.targetEntityType, "node"),
+        ),
+      });
+
+      if (!existing) {
+        throw new Error("Relationship not found.");
+      }
+
+      const updated = await db
+        .update(linksTable)
+        .set({
+          linkType: input.relationship,
+          rationale: input.rationale || null,
+        })
+        .where(eq(linksTable.id, input.linkId))
+        .returning({
+          id: linksTable.id,
+          sourceNodeId: linksTable.sourceEntityId,
+          targetNodeId: linksTable.targetEntityId,
+          relationship: linksTable.linkType,
+          rationale: linksTable.rationale,
+        });
+
+      return {
+        link: updated[0],
       };
     },
     async deleteLink(linkId: string, sourceNodeId: string) {
@@ -1680,6 +1747,7 @@ function createDatabaseContentService(): ContentService {
             id: linksTable.id,
             targetId: linksTable.targetEntityId,
             relationship: linksTable.linkType,
+            rationale: linksTable.rationale,
           })
           .from(linksTable)
           .where(and(eq(linksTable.sourceEntityType, "node"), eq(linksTable.sourceEntityId, id))),
@@ -1753,6 +1821,7 @@ function createDatabaseContentService(): ContentService {
             systemName: target?.systemName ?? "",
             crossSystem: (target?.systemId ?? "") !== node.systemId,
             relationship: item.relationship,
+            rationale: item.rationale,
           };
         }),
       };
@@ -2365,6 +2434,64 @@ function emptyAtlasGraph(): AtlasSummaryRecord["graph"] {
     nodes: [],
     edges: [],
   };
+}
+
+function validateLinkEndpoints(sourceNodeId: string, targetNodeId: string) {
+  if (sourceNodeId === targetNodeId) {
+    throw new Error("A node cannot relate to itself.");
+  }
+}
+
+function hasConflictingLinkPair(
+  links: { sourceNodeId: string; targetNodeId: string }[],
+  sourceNodeId: string,
+  targetNodeId: string,
+) {
+  return links.some(
+    (link) =>
+      (link.sourceNodeId === sourceNodeId && link.targetNodeId === targetNodeId) ||
+      (link.sourceNodeId === targetNodeId && link.targetNodeId === sourceNodeId),
+  );
+}
+
+function assertNoConflictingMockLink(sourceNodeId: string, targetNodeId: string) {
+  const pairs = nodes.flatMap((node) =>
+    node.links.map((link) => ({
+      sourceNodeId: node.id,
+      targetNodeId: link.nodeId,
+    })),
+  );
+
+  if (hasConflictingLinkPair(pairs, sourceNodeId, targetNodeId)) {
+    throw new Error("A relationship between these nodes already exists.");
+  }
+}
+
+async function assertNoConflictingDatabaseLink(
+  db: BeliefAtlasDb,
+  sourceNodeId: string,
+  targetNodeId: string,
+) {
+  const existing = await db.query.links.findFirst({
+    where: and(
+      eq(linksTable.sourceEntityType, "node"),
+      eq(linksTable.targetEntityType, "node"),
+      or(
+        and(
+          eq(linksTable.sourceEntityId, sourceNodeId),
+          eq(linksTable.targetEntityId, targetNodeId),
+        ),
+        and(
+          eq(linksTable.sourceEntityId, targetNodeId),
+          eq(linksTable.targetEntityId, sourceNodeId),
+        ),
+      ),
+    ),
+  });
+
+  if (existing) {
+    throw new Error("A relationship between these nodes already exists.");
+  }
 }
 
 function scopeAtlasGraph(graph: AtlasSummaryRecord["graph"], systemSlug: string): AtlasSummaryRecord["graph"] {

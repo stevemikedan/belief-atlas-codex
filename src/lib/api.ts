@@ -11,6 +11,7 @@ import type {
   RegisterInput,
   UpdatePrivacyInput,
   UpdateProfileInput,
+  UpdateLinkInput,
   UpdateReportStatusInput,
   UpdateNodeInput,
   UpdatePageInput,
@@ -229,9 +230,23 @@ export const api = {
         sourceNodeId: string;
         targetNodeId: string;
         relationship: string;
+        rationale: string | null;
       };
     }>(`/api/v1/nodes/${input.sourceNodeId}/links`, {
       method: "POST",
+      body: JSON.stringify(input),
+    }),
+  updateLink: (input: UpdateLinkInput) =>
+    mutate<{
+      link: {
+        id: string;
+        sourceNodeId: string;
+        targetNodeId: string;
+        relationship: string;
+        rationale: string | null;
+      };
+    }>(`/api/v1/nodes/${input.sourceNodeId}/links/${input.linkId}`, {
+      method: "PATCH",
       body: JSON.stringify(input),
     }),
   deleteLink: (sourceNodeId: string, linkId: string) =>
@@ -334,6 +349,7 @@ export type LinkedItem = {
   systemName: string;
   crossSystem: boolean;
   relationship: string;
+  rationale: string | null;
 };
 
 export type SystemDetail = SystemSummary & {

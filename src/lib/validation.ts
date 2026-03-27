@@ -206,6 +206,28 @@ export const createLinkSchema = z.object({
 
 export type CreateLinkInput = z.infer<typeof createLinkSchema>;
 
+export const updateLinkSchema = z.object({
+  linkId: z.string().uuid().or(z.string().min(2).max(120)),
+  sourceNodeId: z.string().uuid(),
+  relationship: z.enum([
+    "supports",
+    "contradicts",
+    "derives_from",
+    "analogous_to",
+    "expands_on",
+    "depends_on",
+    "part_of",
+    "branch_of",
+    "critiques",
+    "influenced_by",
+    "geographically_associated_with",
+    "historically_associated_with",
+  ]),
+  rationale: z.string().trim().max(500),
+});
+
+export type UpdateLinkInput = z.infer<typeof updateLinkSchema>;
+
 export const createReportSchema = z.object({
   targetType: z.enum(["post", "page", "node", "community"]),
   targetId: z.string().min(2).max(120),

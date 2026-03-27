@@ -2,7 +2,7 @@ import { FormEvent, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ErrorState, LoadingState } from "../components/QueryStates";
 import { TruthStateBadge } from "../components/TruthStateBadge";
-import { useCreateLink, useDeleteLink, useMe, useNode, useSearch } from "../hooks/useBeliefAtlas";
+import { useCreateLink, useDeleteLink, useMe, useNode, useSearch, useUpdateLink } from "../hooks/useBeliefAtlas";
 
 const relationshipOptions = [
   "supports",
@@ -24,6 +24,7 @@ export function NodeDetailPage() {
   const node = useNode(nodeId);
   const me = useMe();
   const createLink = useCreateLink();
+  const updateLink = useUpdateLink();
   const deleteLink = useDeleteLink();
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedTargetId, setSelectedTargetId] = useState("");
@@ -31,6 +32,11 @@ export function NodeDetailPage() {
     useState<(typeof relationshipOptions)[number]>("supports");
   const [rationale, setRationale] = useState("");
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [editingLinkId, setEditingLinkId] = useState<string | null>(null);
+  const [editingRelationship, setEditingRelationship] =
+    useState<(typeof relationshipOptions)[number]>("supports");
+  const [editingRationale, setEditingRationale] = useState("");
+  const [editError, setEditError] = useState<string | null>(null);
   const [relationshipFilter, setRelationshipFilter] = useState("all");
   const [scopeFilter, setScopeFilter] = useState<"all" | "local" | "cross_system">("all");
   const search = useSearch(searchTerm);
@@ -104,6 +110,29 @@ export function NodeDetailPage() {
       await node.refetch();
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : "Unable to create relationship.");
+    }
+  }
+
+  async function onUpdateLink(event: FormEvent) {
+    event.preventDefault();
+    if (!editingLinkId) {
+      return;
+    }
+
+    setEditError(null);
+
+    try {
+      await updateLink.mutateAsync({
+        linkId: editingLinkId,
+        sourceNodeId: nodeData.id,
+        relationship: editingRelationship,
+        rationale: editingRationale,
+      });
+      setEditingLinkId(null);
+      setEditingRationale("");
+      await node.refetch();
+    } catch (error) {
+      setEditError(error instanceof Error ? error.message : "Unable to update relationship.");
     }
   }
 
@@ -196,6 +225,7 @@ export function NodeDetailPage() {
                 <p className="muted">
                   {link.relationship.replace(/_/g, " ")} | {link.type} | {link.systemName}
                 </p>
+                {link.rationale ? <p className="muted">{link.rationale}</p> : null}
                 <div className="hero-actions">
                   <Link className="button button-secondary" to={`/nodes/${link.nodeId}`}>
                     Open node
@@ -218,6 +248,20 @@ export function NodeDetailPage() {
                     <button
                       type="button"
                       className="button button-secondary"
+                      onClick={() => {
+                        setEditingLinkId(link.id);
+                        setEditingRelationship(link.relationship as (typeof relationshipOptions)[number]);
+                        setEditingRationale(link.rationale ?? "");
+                        setEditError(null);
+                      }}
+                    >
+                      Edit relationship
+                    </button>
+                  ) : null}
+                  {me.data ? (
+                    <button
+                      type="button"
+                      className="button button-secondary"
                       onClick={async () => {
                         await deleteLink.mutateAsync({ sourceNodeId: nodeData.id, linkId: link.id });
                         await node.refetch();
@@ -228,6 +272,55 @@ export function NodeDetailPage() {
                     </button>
                   ) : null}
                 </div>
+                {editingLinkId === link.id ? (
+                  <form className="stack" onSubmit={onUpdateLink}>
+                    <label className="field">
+                      <span>Relationship type</span>
+                      <select
+                        aria-label={`Relationship type for ${link.title}`}
+                        value={editingRelationship}
+                        onChange={(event) =>
+                          setEditingRelationship(event.target.value as (typeof relationshipOptions)[number])
+                        }
+                      >
+                        {relationshipOptions.map((option) => (
+                          <option key={option} value={option}>
+                            {option.replace(/_/g, " ")}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="field">
+                      <span>Editorial rationale</span>
+                      <textarea
+                        aria-label={`Editorial rationale for ${link.title}`}
+                        rows={3}
+                        value={editingRationale}
+                        onChange={(event) => setEditingRationale(event.target.value)}
+                      />
+                    </label>
+                    {editError ? <div className="field-error-banner">{editError}</div> : null}
+                    <div className="hero-actions">
+                      <button
+                        type="submit"
+                        className="button button-primary"
+                        disabled={updateLink.isPending}
+                      >
+                        {updateLink.isPending ? "Saving..." : "Save relationship"}
+                      </button>
+                      <button
+                        type="button"
+                        className="button button-secondary"
+                        onClick={() => {
+                          setEditingLinkId(null);
+                          setEditError(null);
+                        }}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </form>
+                ) : null}
               </div>
             ))
           ) : (

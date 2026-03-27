@@ -14,6 +14,7 @@ import {
   createSystemSchema,
   createLinkSchema,
   updateNodeSchema,
+  updateLinkSchema,
   updatePageSchema,
   updatePrivacySchema,
   updateProfileSchema,
@@ -552,8 +553,13 @@ export function createApp() {
       return res.status(201).json({ data });
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unable to create link.";
-      const code = message.includes("not found") ? "NOT_FOUND" : "INTERNAL_ERROR";
-      const status = code === "NOT_FOUND" ? 404 : 500;
+      const normalized = message.toLowerCase();
+      const code = normalized.includes("not found")
+        ? "NOT_FOUND"
+        : normalized.includes("cannot") || normalized.includes("already")
+          ? "VALIDATION_ERROR"
+          : "INTERNAL_ERROR";
+      const status = code === "NOT_FOUND" ? 404 : code === "VALIDATION_ERROR" ? 400 : 500;
 
       return res.status(status).json({
         error: {
@@ -578,6 +584,51 @@ export function createApp() {
       const message = error instanceof Error ? error.message : "Unable to delete relationship.";
       const code = message.includes("not found") ? "NOT_FOUND" : "INTERNAL_ERROR";
       const status = code === "NOT_FOUND" ? 404 : 500;
+
+      return res.status(status).json({
+        error: {
+          code,
+          message,
+          details: {},
+        },
+      });
+    }
+  });
+
+  app.patch("/api/v1/nodes/:id/links/:linkId", async (req, res) => {
+    const me = await getAuthenticatedUser(req, res, authService);
+    if (!me) {
+      return;
+    }
+
+    const parsed = updateLinkSchema.safeParse({
+      ...req.body,
+      sourceNodeId: req.params.id,
+      linkId: req.params.linkId,
+    });
+
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "Invalid relationship update payload.",
+          details: parsed.error.flatten(),
+        },
+      });
+    }
+
+    try {
+      const data = await contentService.updateLink(parsed.data, me.user.id);
+      return res.json({ data });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to update relationship.";
+      const normalized = message.toLowerCase();
+      const code = normalized.includes("not found")
+        ? "NOT_FOUND"
+        : normalized.includes("cannot") || normalized.includes("already")
+          ? "VALIDATION_ERROR"
+          : "INTERNAL_ERROR";
+      const status = code === "NOT_FOUND" ? 404 : code === "VALIDATION_ERROR" ? 400 : 500;
 
       return res.status(status).json({
         error: {

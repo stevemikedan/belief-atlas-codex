@@ -133,6 +133,7 @@ export type NodeRecord = {
     systemName: string;
     crossSystem: boolean;
     relationship: string;
+    rationale: string | null;
   }[];
 };
 
@@ -387,6 +388,25 @@ export type CreateLinkInput = {
   rationale: string;
 };
 
+export type UpdateLinkInput = {
+  linkId: string;
+  sourceNodeId: string;
+  relationship:
+    | "supports"
+    | "contradicts"
+    | "derives_from"
+    | "analogous_to"
+    | "expands_on"
+    | "depends_on"
+    | "part_of"
+    | "branch_of"
+    | "critiques"
+    | "influenced_by"
+    | "geographically_associated_with"
+    | "historically_associated_with";
+  rationale: string;
+};
+
 export type RevisionRecord = {
   id: string;
   editorDisplayName: string;
@@ -471,6 +491,16 @@ export interface ContentService {
       sourceNodeId: string;
       targetNodeId: string;
       relationship: string;
+      rationale: string | null;
+    };
+  }>;
+  updateLink(input: UpdateLinkInput, actorUserId: string): Promise<{
+    link: {
+      id: string;
+      sourceNodeId: string;
+      targetNodeId: string;
+      relationship: string;
+      rationale: string | null;
     };
   }>;
   deleteLink(linkId: string, sourceNodeId: string, actorUserId: string): Promise<{

@@ -19,6 +19,7 @@ describe("NodeDetailPage", () => {
         systemName: "Alt-Theism",
         crossSystem: false,
         relationship: "supports",
+        rationale: "Initial seeded relation.",
       },
     ];
 
@@ -107,6 +108,7 @@ describe("NodeDetailPage", () => {
             systemName: "Civic Pluralism",
             crossSystem: true,
             relationship: "influenced_by",
+            rationale: "",
           },
           ...relationships,
         ];
@@ -119,10 +121,41 @@ describe("NodeDetailPage", () => {
                 sourceNodeId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
                 targetNodeId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
                 relationship: "influenced_by",
+                rationale: null,
               },
             },
           }),
           { status: 201, headers: { "Content-Type": "application/json" } },
+        );
+      }
+
+      if (
+        url.endsWith("/api/v1/nodes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/links/link-2") &&
+        init?.method === "PATCH"
+      ) {
+        relationships = relationships.map((link) =>
+          link.id === "link-2"
+            ? {
+                ...link,
+                relationship: "critiques",
+                rationale: "Updated to reflect a sharper editorial disagreement.",
+              }
+            : link,
+        );
+
+        return new Response(
+          JSON.stringify({
+            data: {
+              link: {
+                id: "link-2",
+                sourceNodeId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                targetNodeId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+                relationship: "critiques",
+                rationale: "Updated to reflect a sharper editorial disagreement.",
+              },
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
         );
       }
 
@@ -182,6 +215,23 @@ describe("NodeDetailPage", () => {
       "href",
       "/atlas?system=alt-theism&node=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
     );
+
+    await user.click(screen.getAllByRole("button", { name: /edit relationship/i })[0]);
+    await user.selectOptions(
+      screen.getByLabelText("Relationship type for Reciprocity"),
+      "critiques",
+    );
+    await user.clear(screen.getByLabelText("Editorial rationale for Reciprocity"));
+    await user.type(
+      screen.getByLabelText("Editorial rationale for Reciprocity"),
+      "Updated to reflect a sharper editorial disagreement.",
+    );
+    await user.click(screen.getByRole("button", { name: /save relationship/i }));
+
+    expect(await screen.findByText(/critiques \| principle \| civic pluralism/i)).toBeInTheDocument();
+    expect(
+      screen.getByText("Updated to reflect a sharper editorial disagreement."),
+    ).toBeInTheDocument();
 
     await user.click(screen.getAllByRole("button", { name: /remove relationship/i })[0]);
 

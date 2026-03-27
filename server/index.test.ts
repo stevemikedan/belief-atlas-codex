@@ -295,13 +295,14 @@ describe("Belief Atlas API", () => {
       .post("/api/v1/nodes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/links")
       .set("x-session-token", token)
       .send({
-        targetNodeId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+        targetNodeId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
         relationship: "influenced_by",
         rationale: "Cross-system comparison",
       });
 
     expect(createResponse.status).toBe(201);
     expect(createResponse.body.data.link.relationship).toBe("influenced_by");
+    expect(createResponse.body.data.link.rationale).toBe("Cross-system comparison");
 
     const detailResponse = await request(createApp()).get(
       "/api/v1/nodes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
@@ -309,8 +310,81 @@ describe("Belief Atlas API", () => {
 
     expect(detailResponse.status).toBe(200);
     expect(
-      detailResponse.body.data.links.some((link: { relationship: string }) => link.relationship === "influenced_by"),
+      detailResponse.body.data.links.some(
+        (link: { relationship: string; rationale: string | null }) =>
+          link.relationship === "influenced_by" &&
+          link.rationale === "Cross-system comparison" &&
+          link.nodeId === "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+      ),
     ).toBe(true);
+  });
+
+  it("updates a relationship between nodes", async () => {
+    const registerResponse = await request(createApp()).post("/api/v1/auth/register").send({
+      email: "linkeditor@example.com",
+      password: "strongpass1",
+      handle: "linkeditor",
+      displayName: "Link Editor",
+    });
+
+    const token = registerResponse.body.data.token;
+    const response = await request(createApp())
+      .patch("/api/v1/nodes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/links/link-1")
+      .set("x-session-token", token)
+      .send({
+        relationship: "expands_on",
+        rationale: "Reframed after editorial review.",
+      });
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.link.relationship).toBe("expands_on");
+    expect(response.body.data.link.rationale).toBe("Reframed after editorial review.");
+
+    const detailResponse = await request(createApp()).get("/api/v1/nodes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+    expect(detailResponse.status).toBe(200);
+    expect(
+      detailResponse.body.data.links.some(
+        (link: { id: string; relationship: string; rationale: string | null }) =>
+          link.id === "link-1" &&
+          link.relationship === "expands_on" &&
+          link.rationale === "Reframed after editorial review.",
+      ),
+    ).toBe(true);
+  });
+
+  it("rejects self-links and duplicate reverse links", async () => {
+    const registerResponse = await request(createApp()).post("/api/v1/auth/register").send({
+      email: "linkvalidator@example.com",
+      password: "strongpass1",
+      handle: "linkvalidator",
+      displayName: "Link Validator",
+    });
+
+    const token = registerResponse.body.data.token;
+
+    const selfLink = await request(createApp())
+      .post("/api/v1/nodes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/links")
+      .set("x-session-token", token)
+      .send({
+        targetNodeId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        relationship: "supports",
+        rationale: "Should not work.",
+      });
+
+    expect(selfLink.status).toBe(400);
+    expect(selfLink.body.error.message).toContain("cannot relate to itself");
+
+    const duplicateReverse = await request(createApp())
+      .post("/api/v1/nodes/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/links")
+      .set("x-session-token", token)
+      .send({
+        targetNodeId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        relationship: "supports",
+        rationale: "Reverse duplicate of existing seed relation.",
+      });
+
+    expect(duplicateReverse.status).toBe(400);
+    expect(duplicateReverse.body.error.message).toContain("already exists");
   });
 
   it("deletes a relationship between nodes", async () => {

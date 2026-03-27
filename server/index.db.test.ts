@@ -161,6 +161,63 @@ describeDb("Belief Atlas API database mode", () => {
     expect(detail.body.data.revisions[0].changeSummary).toBe("Verified DB-backed editorial revision flow");
   });
 
+  it("creates, updates, and validates node relationships in database mode", async () => {
+    const app = createApp();
+
+    const login = await request(app).post("/api/v1/auth/login").send({
+      email: "anika@beliefatlas.local",
+      password: "development-only",
+    });
+
+    expect(login.status).toBe(200);
+    const token = login.body.data.token as string;
+
+    const createLink = await request(app)
+      .post(`/api/v1/nodes/${seedIds.nodes.recursiveSelfhood}/links`)
+      .set("x-session-token", token)
+      .send({
+        targetNodeId: seedIds.nodes.protectedDissent,
+        relationship: "critiques",
+        rationale: "Testing DB-backed relationship creation.",
+      });
+
+    expect(createLink.status).toBe(201);
+    expect(createLink.body.data.link.rationale).toBe("Testing DB-backed relationship creation.");
+
+    const updatedLink = await request(app)
+      .patch(`/api/v1/nodes/${seedIds.nodes.recursiveSelfhood}/links/${createLink.body.data.link.id}`)
+      .set("x-session-token", token)
+      .send({
+        relationship: "analogous_to",
+        rationale: "Adjusted after graph review.",
+      });
+
+    expect(updatedLink.status).toBe(200);
+    expect(updatedLink.body.data.link.relationship).toBe("analogous_to");
+
+    const duplicateReverse = await request(app)
+      .post(`/api/v1/nodes/${seedIds.nodes.protectedDissent}/links`)
+      .set("x-session-token", token)
+      .send({
+        targetNodeId: seedIds.nodes.recursiveSelfhood,
+        relationship: "supports",
+        rationale: "Should fail because the pair already exists.",
+      });
+
+    expect(duplicateReverse.status).toBe(400);
+
+    const detail = await request(app).get(`/api/v1/nodes/${seedIds.nodes.recursiveSelfhood}`);
+    expect(detail.status).toBe(200);
+    expect(
+      detail.body.data.links.some(
+        (link: { id: string; relationship: string; rationale: string | null }) =>
+          link.id === createLink.body.data.link.id &&
+          link.relationship === "analogous_to" &&
+          link.rationale === "Adjusted after graph review.",
+      ),
+    ).toBe(true);
+  });
+
   it("persists follows, votes, comments, and reply notifications in database mode", async () => {
     const app = createApp();
 
