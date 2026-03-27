@@ -144,5 +144,20 @@ describe("AtlasPage", () => {
       "href",
       "/nodes/node-2",
     );
+    expect(
+      screen.queryByRole("link", { name: /compare alt-theism to civic pluralism/i }),
+    ).not.toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText("Filter atlas by truth state"), "canonical");
+    await user.click(
+      within(screen.getByLabelText("Atlas node list")).getByRole("button", {
+        name: /recursive selfhood/i,
+      }),
+    );
+
+    expect(screen.getByRole("link", { name: /compare alt-theism to civic pluralism/i })).toHaveAttribute(
+      "href",
+      "/compare?left=alt-theism&right=civic-pluralism",
+    );
   });
 });

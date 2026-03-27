@@ -48,11 +48,7 @@ export function AtlasPage() {
       (edge) => nodeIds.has(edge.sourceId) && nodeIds.has(edge.targetId),
     );
 
-    const selectedNode =
-      nodes.find((node) => node.id === selectedNodeId) ??
-      nodes[0] ??
-      null;
-
+    const selectedNode = nodes.find((node) => node.id === selectedNodeId) ?? nodes[0] ?? null;
     const selectedEdges = selectedNode
       ? edges.filter(
           (edge) => edge.sourceId === selectedNode.id || edge.targetId === selectedNode.id,
@@ -90,6 +86,37 @@ export function AtlasPage() {
   }
 
   const selectedNode = filtered?.selectedNode ?? null;
+  const relatedSystems = selectedNode
+    ? Array.from(
+        new Map(
+          (filtered?.selectedEdges ?? [])
+            .map((edge) => {
+              const relatedNode =
+                filtered?.nodes.find(
+                  (node) =>
+                    node.id === (edge.sourceId === selectedNode.id ? edge.targetId : edge.sourceId),
+                ) ?? null;
+
+              if (!relatedNode || relatedNode.systemSlug === selectedNode.systemSlug) {
+                return null;
+              }
+
+              return [
+                relatedNode.systemSlug,
+                {
+                  slug: relatedNode.systemSlug,
+                  name: relatedNode.systemName,
+                },
+              ] as const;
+            })
+            .filter(
+              (
+                entry,
+              ): entry is readonly [string, { slug: string; name: string }] => entry !== null,
+            ),
+        ).values(),
+      )
+    : [];
 
   return (
     <section className="stack-lg">
@@ -175,7 +202,9 @@ export function AtlasPage() {
               key={system.id}
               type="button"
               className={`system-pill ${systemFilter === system.slug ? "active" : ""}`}
-              onClick={() => setSystemFilter((current) => (current === system.slug ? "all" : system.slug))}
+              onClick={() =>
+                setSystemFilter((current) => (current === system.slug ? "all" : system.slug))
+              }
             >
               <span
                 className="system-pill-swatch"
@@ -223,9 +252,7 @@ export function AtlasPage() {
                 onClick={() => setSelectedNodeId(node.id)}
               >
                 <strong>{node.label}</strong>
-                <span>
-                  {node.systemName} · {node.nodeType} · {node.truthState}
-                </span>
+                <span>{`${node.systemName} | ${node.nodeType} | ${node.truthState}`}</span>
               </button>
             ))}
           </div>
@@ -261,8 +288,10 @@ export function AtlasPage() {
                 {filtered?.selectedEdges.length ? (
                   filtered.selectedEdges.map((edge) => {
                     const otherNode =
-                      filtered.nodes.find((node) =>
-                        node.id === (edge.sourceId === selectedNode.id ? edge.targetId : edge.sourceId),
+                      filtered.nodes.find(
+                        (node) =>
+                          node.id ===
+                          (edge.sourceId === selectedNode.id ? edge.targetId : edge.sourceId),
                       ) ?? null;
 
                     return (
@@ -270,7 +299,7 @@ export function AtlasPage() {
                         <strong>{edge.relationship.replace(/_/g, " ")}</strong>
                         <p>
                           {otherNode && otherNode.id !== selectedNode.id
-                            ? `${selectedNode.label} ↔ ${otherNode.label}`
+                            ? `${selectedNode.label} <-> ${otherNode.label}`
                             : selectedNode.label}
                         </p>
                         {edge.crossSystem ? <span className="chip">Cross-system</span> : null}
@@ -285,6 +314,20 @@ export function AtlasPage() {
               <Link className="button button-primary" to={`/nodes/${selectedNode.id}`}>
                 Open node detail
               </Link>
+              {relatedSystems.length ? (
+                <div className="stack">
+                  <h3>Compare across systems</h3>
+                  {relatedSystems.map((system) => (
+                    <Link
+                      key={system.slug}
+                      className="button button-secondary"
+                      to={`/compare?left=${selectedNode.systemSlug}&right=${system.slug}`}
+                    >
+                      Compare {selectedNode.systemName} to {system.name}
+                    </Link>
+                  ))}
+                </div>
+              ) : null}
             </>
           ) : (
             <EmptyState
