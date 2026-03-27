@@ -267,7 +267,7 @@ h2 {
 
 .atlas-toolbar {
   display: grid;
-  grid-template-columns: 2fr 1fr 1fr;
+  grid-template-columns: 2fr 1fr 1fr 1fr;
   gap: 0.75rem;
 }
 
@@ -329,6 +329,10 @@ h2 {
   align-items: flex-start;
 }
 
+.atlas-graph-meta {
+  text-align: right;
+}
+
 .atlas-graph-header h2,
 .atlas-inspector h2,
 .atlas-inspector h3 {
@@ -383,6 +387,10 @@ h2 {
   stroke-width: 1;
 }
 
+.atlas-node-dot.bridge {
+  filter: drop-shadow(0 0 0.35rem rgba(47, 127, 109, 0.35));
+}
+
 .atlas-node-dot.canonical {
   fill: #d98324;
 }
@@ -409,6 +417,15 @@ h2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.75rem;
+}
+
+.three-up {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.stack-xs {
+  display: grid;
+  gap: 0.2rem;
 }
 
 .atlas-node-chip {
@@ -516,7 +533,8 @@ h2 {
   .dashboard-grid,
   .form-grid,
   .card-grid,
-  .card-grid.two-up {
+  .card-grid.two-up,
+  .card-grid.three-up {
     grid-template-columns: 1fr;
   }
 

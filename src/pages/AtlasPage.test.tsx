@@ -42,6 +42,9 @@ describe("AtlasPage", () => {
           truthState: "canonical",
           summary: "A recursive account of the self.",
           degree: 2,
+          crossSystemDegree: 1,
+          clusterKey: "ideas",
+          clusterLabel: "Claims and concepts",
           x: 20,
           y: 25,
         },
@@ -56,6 +59,9 @@ describe("AtlasPage", () => {
           truthState: "interpretive",
           summary: "Repeated forms that preserve memory.",
           degree: 1,
+          crossSystemDegree: 0,
+          clusterKey: "practices",
+          clusterLabel: "Practices and rituals",
           x: 32,
           y: 70,
         },
@@ -70,6 +76,9 @@ describe("AtlasPage", () => {
           truthState: "canonical",
           summary: "Mutual obligation limits power.",
           degree: 1,
+          crossSystemDegree: 1,
+          clusterKey: "ideas",
+          clusterLabel: "Claims and concepts",
           x: 72,
           y: 32,
         },
@@ -84,6 +93,9 @@ describe("AtlasPage", () => {
           truthState: "canonical",
           summary: "Institutions need protected channels for principled disagreement.",
           degree: 0,
+          crossSystemDegree: 0,
+          clusterKey: "ideas",
+          clusterLabel: "Claims and concepts",
           x: 82,
           y: 68,
         },
@@ -110,6 +122,41 @@ describe("AtlasPage", () => {
           confidence: 0.58,
         },
       ],
+      analytics: {
+        bridgeNodes: [
+          {
+            id: "node-1",
+            label: "Recursive selfhood",
+            systemSlug: "alt-theism",
+            systemName: "Alt-Theism",
+            degree: 2,
+            crossSystemDegree: 1,
+          },
+        ],
+        influentialNodes: [
+          {
+            id: "node-1",
+            label: "Recursive selfhood",
+            systemSlug: "alt-theism",
+            systemName: "Alt-Theism",
+            degree: 2,
+          },
+        ],
+        clusters: [
+          {
+            clusterKey: "ideas",
+            clusterLabel: "Claims and concepts",
+            nodeCount: 3,
+            averageDegree: 1.3,
+          },
+          {
+            clusterKey: "practices",
+            clusterLabel: "Practices and rituals",
+            nodeCount: 1,
+            averageDegree: 1,
+          },
+        ],
+      },
     };
 
     global.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -289,7 +336,11 @@ describe("AtlasPage", () => {
     );
 
     expect(await screen.findByRole("heading", { name: /relationship map/i })).toBeInTheDocument();
+    expect(screen.getByText(/links 1 cross-system edge/i)).toBeInTheDocument();
+    expect(screen.getByText(/average degree 1.3/i)).toBeInTheDocument();
     expect(within(screen.getByLabelText("Atlas node list")).getByText("Recursive selfhood")).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText("Choose atlas layout"), "cluster");
 
     await user.selectOptions(screen.getByLabelText("Filter atlas by truth state"), "interpretive");
 
@@ -301,6 +352,7 @@ describe("AtlasPage", () => {
 
     expect(screen.getByRole("heading", { name: "Ritual memory" })).toBeInTheDocument();
     expect(screen.getByText(/repeated forms that preserve memory/i)).toBeInTheDocument();
+    expect(screen.getAllByText("Practices and rituals").length).toBeGreaterThan(0);
     expect(screen.getByRole("link", { name: /open node detail/i })).toHaveAttribute(
       "href",
       "/nodes/node-2",

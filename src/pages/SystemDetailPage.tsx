@@ -300,6 +300,7 @@ export function SystemDetailPage({ section }: { section: keyof typeof labels }) 
                   <AtlasGraphView
                     graph={data.atlasGraph}
                     selectedNodeId={selectedAtlasNode?.id ?? null}
+                    layoutMode="system"
                     onSelectNode={setSelectedAtlasNodeId}
                   />
                   <div className="atlas-node-list" aria-label="System atlas node list">

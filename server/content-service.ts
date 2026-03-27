@@ -2551,15 +2551,27 @@ function buildAtlasGraph(input: {
   const systemsById = new Map(input.systems.map((system) => [system.id, system]));
   const nodeCountBySystem = new Map<string, number>();
   const degreeByNode = new Map<string, number>();
+  const crossSystemDegreeByNode = new Map<string, number>();
 
   for (const node of input.nodes) {
     nodeCountBySystem.set(node.systemId, (nodeCountBySystem.get(node.systemId) ?? 0) + 1);
     degreeByNode.set(node.id, 0);
+    crossSystemDegreeByNode.set(node.id, 0);
   }
 
   for (const edge of input.edges) {
     degreeByNode.set(edge.sourceId, (degreeByNode.get(edge.sourceId) ?? 0) + 1);
     degreeByNode.set(edge.targetId, (degreeByNode.get(edge.targetId) ?? 0) + 1);
+    if (edge.crossSystem) {
+      crossSystemDegreeByNode.set(
+        edge.sourceId,
+        (crossSystemDegreeByNode.get(edge.sourceId) ?? 0) + 1,
+      );
+      crossSystemDegreeByNode.set(
+        edge.targetId,
+        (crossSystemDegreeByNode.get(edge.targetId) ?? 0) + 1,
+      );
+    }
   }
 
   const systemOrder = input.systems.map((system) => system.id);
@@ -2583,10 +2595,30 @@ function buildAtlasGraph(input: {
     return {
       ...node,
       degree: degreeByNode.get(node.id) ?? 0,
+      crossSystemDegree: crossSystemDegreeByNode.get(node.id) ?? 0,
+      clusterKey: clusterKeyForNodeType(node.nodeType),
+      clusterLabel: clusterLabelForNodeType(node.nodeType),
       x: Math.round(18 + systemIndex * (systemOrder.length > 1 ? 64 / (systemOrder.length - 1) : 0)),
       y: Math.round(14 + yStep / 2 + nodeIndex * yStep),
     };
   });
+
+  const clusterMetrics = new Map<
+    string,
+    { clusterKey: string; clusterLabel: string; nodeCount: number; totalDegree: number }
+  >();
+
+  for (const node of positionedNodes) {
+    const existing = clusterMetrics.get(node.clusterKey) ?? {
+      clusterKey: node.clusterKey,
+      clusterLabel: node.clusterLabel,
+      nodeCount: 0,
+      totalDegree: 0,
+    };
+    existing.nodeCount += 1;
+    existing.totalDegree += node.degree;
+    clusterMetrics.set(node.clusterKey, existing);
+  }
 
   return {
     totals: {
@@ -2601,6 +2633,43 @@ function buildAtlasGraph(input: {
     })),
     nodes: positionedNodes,
     edges: input.edges,
+    analytics: {
+      bridgeNodes: [...positionedNodes]
+        .filter((node) => node.crossSystemDegree > 0)
+        .sort((left, right) => {
+          if (right.crossSystemDegree !== left.crossSystemDegree) {
+            return right.crossSystemDegree - left.crossSystemDegree;
+          }
+          return right.degree - left.degree;
+        })
+        .slice(0, 4)
+        .map((node) => ({
+          id: node.id,
+          label: node.label,
+          systemSlug: node.systemSlug,
+          systemName: node.systemName,
+          degree: node.degree,
+          crossSystemDegree: node.crossSystemDegree,
+        })),
+      influentialNodes: [...positionedNodes]
+        .sort((left, right) => right.degree - left.degree)
+        .slice(0, 4)
+        .map((node) => ({
+          id: node.id,
+          label: node.label,
+          systemSlug: node.systemSlug,
+          systemName: node.systemName,
+          degree: node.degree,
+        })),
+      clusters: Array.from(clusterMetrics.values())
+        .sort((left, right) => right.nodeCount - left.nodeCount)
+        .map((cluster) => ({
+          clusterKey: cluster.clusterKey,
+          clusterLabel: cluster.clusterLabel,
+          nodeCount: cluster.nodeCount,
+          averageDegree: Number((cluster.totalDegree / Math.max(cluster.nodeCount, 1)).toFixed(1)),
+        })),
+    },
   };
 }
 
@@ -2615,6 +2684,11 @@ function emptyAtlasGraph(): AtlasSummaryRecord["graph"] {
     systems: [],
     nodes: [],
     edges: [],
+    analytics: {
+      bridgeNodes: [],
+      influentialNodes: [],
+      clusters: [],
+    },
   };
 }
 
@@ -2834,6 +2908,35 @@ function resolveMockEditorName(actorUserId: string) {
   return actorUserId === "00000000-0000-4000-8000-000000000001"
     ? "Belief Atlas Admin"
     : "Authenticated Editor";
+}
+
+function clusterKeyForNodeType(nodeType: string) {
+  if (["concept", "principle", "claim", "interpretation", "objection", "question"].includes(nodeType)) {
+    return "ideas";
+  }
+
+  if (["practice", "ritual", "event"].includes(nodeType)) {
+    return "practices";
+  }
+
+  if (["entity", "person", "place", "text", "value"].includes(nodeType)) {
+    return "anchors";
+  }
+
+  return "other";
+}
+
+function clusterLabelForNodeType(nodeType: string) {
+  switch (clusterKeyForNodeType(nodeType)) {
+    case "ideas":
+      return "Claims and concepts";
+    case "practices":
+      return "Practices and rituals";
+    case "anchors":
+      return "Texts, people, and places";
+    default:
+      return "Other nodes";
+  }
 }
 
 function appendMockLinkHistoryEvent(input: {

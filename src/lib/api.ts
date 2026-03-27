@@ -574,6 +574,9 @@ export type AtlasSummary = {
       truthState: TruthState | "unresolved";
       summary: string | null;
       degree: number;
+      crossSystemDegree: number;
+      clusterKey: string;
+      clusterLabel: string;
       x: number;
       y: number;
     }[];
@@ -587,6 +590,29 @@ export type AtlasSummary = {
       weight: number | null;
       confidence: number | null;
     }[];
+    analytics: {
+      bridgeNodes: {
+        id: string;
+        label: string;
+        systemSlug: string;
+        systemName: string;
+        degree: number;
+        crossSystemDegree: number;
+      }[];
+      influentialNodes: {
+        id: string;
+        label: string;
+        systemSlug: string;
+        systemName: string;
+        degree: number;
+      }[];
+      clusters: {
+        clusterKey: string;
+        clusterLabel: string;
+        nodeCount: number;
+        averageDegree: number;
+      }[];
+    };
   };
 };
 

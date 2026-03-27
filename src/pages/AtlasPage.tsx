@@ -42,6 +42,9 @@ export function AtlasPage() {
   const [relationshipConfidence, setRelationshipConfidence] = useState("");
   const [relationshipError, setRelationshipError] = useState<string | null>(null);
   const [directionFilter, setDirectionFilter] = useState<"all" | "outgoing" | "incoming">("all");
+  const [layoutMode, setLayoutMode] = useState<"system" | "cluster">(
+    searchParams.get("layout") === "cluster" ? "cluster" : "system",
+  );
   const [editingEdgeId, setEditingEdgeId] = useState<string | null>(null);
   const [editingRelationshipType, setEditingRelationshipType] =
     useState<(typeof relationshipOptions)[number]>("supports");
@@ -175,6 +178,7 @@ export function AtlasPage() {
     truth?: string;
     q?: string;
     node?: string | null;
+    layout?: "system" | "cluster";
   }) {
     const params = new URLSearchParams(searchParams);
 
@@ -189,6 +193,9 @@ export function AtlasPage() {
     }
     if (next.node !== undefined) {
       next.node ? params.set("node", next.node) : params.delete("node");
+    }
+    if (next.layout !== undefined) {
+      next.layout === "system" ? params.delete("layout") : params.set("layout", next.layout);
     }
 
     setSearchParams(params, { replace: true });
@@ -341,6 +348,21 @@ export function AtlasPage() {
               ))}
             </select>
           </label>
+          <label className="field">
+            <span>Layout</span>
+            <select
+              aria-label="Choose atlas layout"
+              value={layoutMode}
+              onChange={(event) => {
+                const next = event.target.value as "system" | "cluster";
+                setLayoutMode(next);
+                syncAtlasParams({ layout: next });
+              }}
+            >
+              <option value="system">System bands</option>
+              <option value="cluster">Cluster islands</option>
+            </select>
+          </label>
         </div>
 
         <div className="atlas-system-legend" aria-label="Atlas systems">
@@ -367,6 +389,39 @@ export function AtlasPage() {
         </div>
       </div>
 
+      <div className="card-grid three-up">
+        <article className="card">
+          <span className="eyebrow">Bridge Nodes</span>
+          {atlas.data.graph.analytics?.bridgeNodes?.length ? (
+            atlas.data.graph.analytics.bridgeNodes.slice(0, 3).map((node) => (
+              <p key={node.id}>
+                <strong>{node.label}</strong> links {node.crossSystemDegree} cross-system edge
+                {node.crossSystemDegree === 1 ? "" : "s"}.
+              </p>
+            ))
+          ) : (
+            <p>No bridge nodes yet.</p>
+          )}
+        </article>
+        <article className="card">
+          <span className="eyebrow">Influential Nodes</span>
+          {(atlas.data.graph.analytics?.influentialNodes ?? []).slice(0, 3).map((node) => (
+            <p key={node.id}>
+              <strong>{node.label}</strong> has degree {node.degree} in {node.systemName}.
+            </p>
+          ))}
+        </article>
+        <article className="card">
+          <span className="eyebrow">Clusters</span>
+          {(atlas.data.graph.analytics?.clusters ?? []).map((cluster) => (
+            <p key={cluster.clusterKey}>
+              <strong>{cluster.clusterLabel}</strong> holds {cluster.nodeCount} node
+              {cluster.nodeCount === 1 ? "" : "s"} with average degree {cluster.averageDegree}.
+            </p>
+          ))}
+        </article>
+      </div>
+
       <div className="atlas-layout">
         <div className="panel stack atlas-graph-shell">
           <div className="atlas-graph-header">
@@ -374,13 +429,21 @@ export function AtlasPage() {
               <span className="eyebrow">Graph View</span>
               <h2>Relationship map</h2>
             </div>
-            <p>{filtered?.nodes.length ?? 0} visible nodes</p>
+            <div className="stack-xs atlas-graph-meta">
+              <p>{filtered?.nodes.length ?? 0} visible nodes</p>
+              <small>
+                {layoutMode === "system"
+                  ? "System bands show internal vs cross-system edges."
+                  : "Cluster islands group claims, practices, and anchors together."}
+              </small>
+            </div>
           </div>
 
           {filtered && filtered.nodes.length > 0 ? (
             <AtlasGraphView
               graph={{ ...atlas.data.graph, nodes: filtered.nodes, edges: filtered.edges }}
               selectedNodeId={selectedNode?.id ?? null}
+              layoutMode={layoutMode}
               onSelectNode={(nodeId) => {
                 setSelectedNodeId(nodeId);
                 syncAtlasParams({ node: nodeId });
@@ -433,6 +496,14 @@ export function AtlasPage() {
                 <div>
                   <small>Degree</small>
                   <strong>{selectedNode.degree}</strong>
+                </div>
+                <div>
+                  <small>Cross-System</small>
+                  <strong>{selectedNode.crossSystemDegree ?? 0}</strong>
+                </div>
+                <div>
+                  <small>Cluster</small>
+                  <strong>{selectedNode.clusterLabel ?? "Unclustered"}</strong>
                 </div>
               </div>
 
