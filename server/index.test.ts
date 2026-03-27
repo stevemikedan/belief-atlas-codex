@@ -321,6 +321,17 @@ describe("Belief Atlas API", () => {
           link.nodeId === "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
       ),
     ).toBe(true);
+
+    const systemResponse = await request(createApp()).get("/api/v1/systems/alt-theism");
+    expect(systemResponse.status).toBe(200);
+    expect(
+      systemResponse.body.data.history.some(
+        (entry: { eventType: string; summary: string; title: string }) =>
+          entry.eventType === "link_revision" &&
+          entry.summary === "Created influenced_by relationship to Protected dissent." &&
+          entry.title.includes("Protected dissent"),
+      ),
+    ).toBe(true);
   });
 
   it("updates a relationship between nodes", async () => {
@@ -358,6 +369,16 @@ describe("Belief Atlas API", () => {
           link.rationale === "Reframed after editorial review." &&
           link.weight === 5 &&
           link.confidence === 0.9,
+      ),
+    ).toBe(true);
+
+    const systemResponse = await request(createApp()).get("/api/v1/systems/alt-theism");
+    expect(systemResponse.status).toBe(200);
+    expect(
+      systemResponse.body.data.history.some(
+        (entry: { eventType: string; summary: string }) =>
+          entry.eventType === "link_revision" &&
+          entry.summary === "Updated relationship to expands_on with Ritual memory.",
       ),
     ).toBe(true);
   });
@@ -418,6 +439,16 @@ describe("Belief Atlas API", () => {
     expect(
       detailResponse.body.data.links.some((link: { id: string }) => link.id === "link-1"),
     ).toBe(false);
+
+    const systemResponse = await request(createApp()).get("/api/v1/systems/alt-theism");
+    expect(systemResponse.status).toBe(200);
+    expect(
+      systemResponse.body.data.history.some(
+        (entry: { eventType: string; summary: string }) =>
+          entry.eventType === "link_revision" &&
+          entry.summary.includes("relationship to Ritual memory."),
+      ),
+    ).toBe(true);
   });
 
   it("creates a post in a community and exposes it by id", async () => {

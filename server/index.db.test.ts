@@ -224,6 +224,36 @@ describeDb("Belief Atlas API database mode", () => {
           link.confidence === 0.9,
       ),
     ).toBe(true);
+
+    const systemHistory = await request(app)
+      .get("/api/v1/systems/alt-theism")
+      .set("x-session-token", token);
+    expect(systemHistory.status).toBe(200);
+    expect(
+      systemHistory.body.data.history.some(
+        (entry: { eventType: string; summary: string; title: string }) =>
+          entry.eventType === "link_revision" &&
+          entry.summary === "Updated relationship to analogous_to with Protected dissent." &&
+          entry.title === "Recursive selfhood -> Protected dissent",
+      ),
+    ).toBe(true);
+
+    const deletedLink = await request(app)
+      .delete(`/api/v1/nodes/${seedIds.nodes.recursiveSelfhood}/links/${createLink.body.data.link.id}`)
+      .set("x-session-token", token);
+    expect(deletedLink.status).toBe(200);
+
+    const historyAfterDelete = await request(app)
+      .get("/api/v1/systems/alt-theism")
+      .set("x-session-token", token);
+    expect(historyAfterDelete.status).toBe(200);
+    expect(
+      historyAfterDelete.body.data.history.some(
+        (entry: { eventType: string; summary: string }) =>
+          entry.eventType === "link_revision" &&
+          entry.summary === "Removed analogous_to relationship to Protected dissent.",
+      ),
+    ).toBe(true);
   });
 
   it("persists follows, votes, comments, and reply notifications in database mode", async () => {

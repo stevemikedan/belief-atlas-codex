@@ -66,7 +66,7 @@ export type SystemDetailRecord = SystemSummaryRecord & {
   atlasGraph: AtlasGraphRecord;
   history: {
     id: string;
-    eventType: "page_revision" | "node_revision" | "branch_event";
+    eventType: "page_revision" | "node_revision" | "link_revision" | "branch_event";
     title: string;
     summary: string;
     actorDisplayName: string;

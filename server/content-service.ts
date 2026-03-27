@@ -427,6 +427,17 @@ function createMockContentService(): ContentService {
         weight: input.weight,
         confidence: input.confidence,
       });
+      appendMockLinkHistoryEvent({
+        source,
+        target,
+        actorUserId: _actorUserId,
+        summary: buildLinkChangeSummary("created", input.relationship, target.title),
+        relationship: input.relationship,
+        rationale: input.rationale || null,
+        weight: input.weight,
+        confidence: input.confidence,
+        href: `/nodes/${source.id}`,
+      });
 
       return {
         link: {
@@ -451,10 +462,27 @@ function createMockContentService(): ContentService {
         throw new Error("Relationship not found.");
       }
 
+      const target = nodes.find((item) => item.id === existing.nodeId);
+
       existing.relationship = input.relationship;
       existing.rationale = input.rationale || null;
       existing.weight = input.weight;
       existing.confidence = input.confidence;
+      appendMockLinkHistoryEvent({
+        source,
+        target,
+        actorUserId: _actorUserId,
+        summary: buildLinkChangeSummary(
+          "updated",
+          input.relationship,
+          target?.title ?? "linked node",
+        ),
+        relationship: input.relationship,
+        rationale: input.rationale || null,
+        weight: input.weight,
+        confidence: input.confidence,
+        href: `/nodes/${source.id}`,
+      });
 
       return {
         link: {
@@ -468,11 +496,33 @@ function createMockContentService(): ContentService {
         },
       };
     },
-    async deleteLink(linkId, sourceNodeId) {
+    async deleteLink(linkId, sourceNodeId, actorUserId) {
       const source = nodes.find((item) => item.id === sourceNodeId);
       if (!source) {
         throw new Error("Node not found.");
       }
+
+      const existing = source.links.find((link) => link.id === linkId);
+      if (!existing) {
+        throw new Error("Relationship not found.");
+      }
+
+      const target = nodes.find((item) => item.id === existing.nodeId);
+      appendMockLinkHistoryEvent({
+        source,
+        target,
+        actorUserId,
+        summary: buildLinkChangeSummary(
+          "deleted",
+          existing.relationship,
+          target?.title ?? "linked node",
+        ),
+        relationship: existing.relationship,
+        rationale: existing.rationale,
+        weight: existing.weight,
+        confidence: existing.confidence,
+        href: `/nodes/${source.id}`,
+      });
 
       source.links = source.links.filter((link) => link.id !== linkId);
 
@@ -1254,6 +1304,17 @@ function createDatabaseContentService(): ContentService {
         .returning({
           id: linksTable.id,
         });
+      await insertLinkRevision(db, {
+        linkId: inserted[0].id,
+        actorUserId,
+        source,
+        target,
+        relationship: input.relationship,
+        rationale: input.rationale || null,
+        weight: input.weight,
+        confidence: input.confidence,
+        summary: buildLinkChangeSummary("created", input.relationship, target.title),
+      });
 
       return {
         link: {
@@ -1267,7 +1328,7 @@ function createDatabaseContentService(): ContentService {
         },
       };
     },
-    async updateLink(input: UpdateLinkInput, _actorUserId: string) {
+    async updateLink(input: UpdateLinkInput, actorUserId: string) {
       const existing = await db.query.links.findFirst({
         where: and(
           eq(linksTable.id, input.linkId),
@@ -1279,6 +1340,15 @@ function createDatabaseContentService(): ContentService {
 
       if (!existing) {
         throw new Error("Relationship not found.");
+      }
+
+      const [source, target] = await Promise.all([
+        db.query.nodes.findFirst({ where: eq(nodesTable.id, existing.sourceEntityId) }),
+        db.query.nodes.findFirst({ where: eq(nodesTable.id, existing.targetEntityId) }),
+      ]);
+
+      if (!source || !target) {
+        throw new Error("Node not found.");
       }
 
       const updated = await db
@@ -1299,6 +1369,17 @@ function createDatabaseContentService(): ContentService {
           weight: linksTable.weight,
           confidence: linksTable.confidence,
         });
+      await insertLinkRevision(db, {
+        linkId: input.linkId,
+        actorUserId,
+        source,
+        target,
+        relationship: input.relationship,
+        rationale: input.rationale || null,
+        weight: input.weight,
+        confidence: input.confidence,
+        summary: buildLinkChangeSummary("updated", input.relationship, target.title),
+      });
 
       return {
         link: {
@@ -1307,7 +1388,41 @@ function createDatabaseContentService(): ContentService {
         },
       };
     },
-    async deleteLink(linkId: string, sourceNodeId: string) {
+    async deleteLink(linkId: string, sourceNodeId: string, actorUserId: string) {
+      const existing = await db.query.links.findFirst({
+        where: and(
+          eq(linksTable.id, linkId),
+          eq(linksTable.sourceEntityType, "node"),
+          eq(linksTable.sourceEntityId, sourceNodeId),
+          eq(linksTable.targetEntityType, "node"),
+        ),
+      });
+
+      if (!existing) {
+        throw new Error("Relationship not found.");
+      }
+
+      const [source, target] = await Promise.all([
+        db.query.nodes.findFirst({ where: eq(nodesTable.id, sourceNodeId) }),
+        db.query.nodes.findFirst({ where: eq(nodesTable.id, existing.targetEntityId) }),
+      ]);
+
+      if (!source || !target) {
+        throw new Error("Node not found.");
+      }
+
+      await insertLinkRevision(db, {
+        linkId,
+        actorUserId,
+        source,
+        target,
+        relationship: existing.linkType,
+        rationale: existing.rationale,
+        weight: existing.weight,
+        confidence: existing.confidence === null ? null : Number(existing.confidence),
+        summary: buildLinkChangeSummary("deleted", existing.linkType, target.title),
+      });
+
       const deleted = await db
         .delete(linksTable)
         .where(
@@ -1463,7 +1578,7 @@ function createDatabaseContentService(): ContentService {
         return null;
       }
 
-      const [featuredPages, pageIndex, featuredNodes, nodeIndex, community, pageCount, nodeCount, followerCount, viewerFollow, branchRows, pageHistoryRows, nodeHistoryRows] =
+      const [featuredPages, pageIndex, featuredNodes, nodeIndex, community, pageCount, nodeCount, followerCount, viewerFollow, branchRows, pageHistoryRows, nodeHistoryRows, linkHistoryRows] =
         await Promise.all([
           db
             .select({
@@ -1584,6 +1699,26 @@ function createDatabaseContentService(): ContentService {
             .where(and(eq(revisionsTable.targetType, "node"), eq(nodesTable.systemId, system.id)))
             .orderBy(desc(revisionsTable.createdAt))
             .limit(8),
+          db
+            .select({
+              id: revisionsTable.id,
+              changeSummary: revisionsTable.changeSummary,
+              createdAt: revisionsTable.createdAt,
+              editorDisplayName: profilesTable.displayName,
+              sourceNodeId: sql<string>`${revisionsTable.metadataSnapshot}->>'sourceNodeId'`,
+              sourceNodeTitle: sql<string>`${revisionsTable.metadataSnapshot}->>'sourceNodeTitle'`,
+              targetNodeTitle: sql<string>`${revisionsTable.metadataSnapshot}->>'targetNodeTitle'`,
+            })
+            .from(revisionsTable)
+            .leftJoin(profilesTable, eq(profilesTable.userId, revisionsTable.editorId))
+            .where(
+              and(
+                eq(revisionsTable.targetType, "link"),
+                sql`${revisionsTable.metadataSnapshot}->>'systemId' = ${system.id}`,
+              ),
+            )
+            .orderBy(desc(revisionsTable.createdAt))
+            .limit(8),
         ]);
 
       const pageTotal = pageCount[0]?.total ?? 0;
@@ -1617,6 +1752,15 @@ function createDatabaseContentService(): ContentService {
           actorDisplayName: item.editorDisplayName ?? "Unknown editor",
           createdAt: item.createdAt.toISOString().slice(0, 10),
           href: `/nodes/${item.nodeId}`,
+        })),
+        ...linkHistoryRows.map((item) => ({
+          id: item.id,
+          eventType: "link_revision" as const,
+          title: `${item.sourceNodeTitle ?? "Unknown node"} -> ${item.targetNodeTitle ?? "Unknown node"}`,
+          summary: item.changeSummary ?? "Updated relationship",
+          actorDisplayName: item.editorDisplayName ?? "Unknown editor",
+          createdAt: item.createdAt.toISOString().slice(0, 10),
+          href: item.sourceNodeId ? `/nodes/${item.sourceNodeId}` : `/systems/${system.slug}/history`,
         })),
         ...branchRows.map((item, index) => ({
           id: `${item.systemId}-${index}`,
@@ -2690,4 +2834,100 @@ function resolveMockEditorName(actorUserId: string) {
   return actorUserId === "00000000-0000-4000-8000-000000000001"
     ? "Belief Atlas Admin"
     : "Authenticated Editor";
+}
+
+function appendMockLinkHistoryEvent(input: {
+  source: NodeRecord;
+  target: NodeRecord | undefined;
+  actorUserId: string;
+  summary: string;
+  relationship: string;
+  rationale: string | null;
+  weight: number | null;
+  confidence: number | null;
+  href: string;
+}) {
+  const system = systems.find((item) => item.id === input.source.system.id);
+  if (!system) {
+    return;
+  }
+
+  system.history.unshift({
+    id: crypto.randomUUID(),
+    eventType: "link_revision",
+    title: `${input.source.title} -> ${input.target?.title ?? "Unknown node"}`,
+    summary: input.summary,
+    actorDisplayName: resolveMockEditorName(input.actorUserId),
+    createdAt: new Date().toISOString().slice(0, 10),
+    href: input.href,
+  });
+  system.history = system.history.slice(0, 20);
+}
+
+function buildLinkChangeSummary(
+  action: "created" | "updated" | "deleted",
+  relationship: string,
+  targetTitle: string,
+) {
+  if (action === "created") {
+    return `Created ${relationship} relationship to ${targetTitle}.`;
+  }
+
+  if (action === "updated") {
+    return `Updated relationship to ${relationship} with ${targetTitle}.`;
+  }
+
+  return `Removed ${relationship} relationship to ${targetTitle}.`;
+}
+
+async function insertLinkRevision(
+  db: BeliefAtlasDb,
+  input: {
+    linkId: string;
+    actorUserId: string;
+    source: {
+      id: string;
+      title: string;
+      slug: string;
+      systemId: string;
+    };
+    target: {
+      id: string;
+      title: string;
+      slug: string;
+      systemId: string;
+    };
+    relationship: string;
+    rationale: string | null;
+    weight: number | null;
+    confidence: number | null;
+    summary: string;
+  },
+) {
+  const previous = await db.query.revisions.findFirst({
+    where: and(eq(revisionsTable.targetType, "link"), eq(revisionsTable.targetId, input.linkId)),
+    orderBy: (revisions, { desc }) => [desc(revisions.createdAt)],
+  });
+
+  await db.insert(revisionsTable).values({
+    targetType: "link",
+    targetId: input.linkId,
+    previousRevisionId: previous?.id ?? null,
+    editorId: input.actorUserId,
+    changeSummary: input.summary,
+    bodySnapshot: input.summary,
+    metadataSnapshot: {
+      systemId: input.source.systemId,
+      sourceNodeId: input.source.id,
+      sourceNodeSlug: input.source.slug,
+      sourceNodeTitle: input.source.title,
+      targetNodeId: input.target.id,
+      targetNodeSlug: input.target.slug,
+      targetNodeTitle: input.target.title,
+      relationship: input.relationship,
+      rationale: input.rationale,
+      weight: input.weight,
+      confidence: input.confidence,
+    },
+  });
 }

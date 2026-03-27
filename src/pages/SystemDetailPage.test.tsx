@@ -868,4 +868,102 @@ describe("SystemDetailPage", () => {
       "/atlas?system=alt-theism&node=node-1",
     );
   });
+
+  it("renders link revision events in the history timeline", async () => {
+    global.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+
+      if (url.endsWith("/api/v1/me")) {
+        return new Response(
+          JSON.stringify({
+            data: {
+              user: { id: "user-1", email: "user@example.com", platformRole: "user" },
+              profile: {
+                handle: "user",
+                displayName: "User",
+                bio: null,
+                allowGeoAffinity: false,
+                geoPrecision: "region",
+              },
+              memberships: [],
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+
+      if (url.endsWith("/api/v1/systems/alt-theism") && !init?.method) {
+        return new Response(
+          JSON.stringify({
+            data: {
+              id: "11111111-1111-4111-8111-111111111111",
+              slug: "alt-theism",
+              name: "Alt-Theism",
+              subtitle: "A recursive spiritual framework",
+              description: "Builds a layered worldview from self-reflection, ritual, and comparative metaphysics.",
+              systemType: "hybrid",
+              status: "active",
+              visibility: "public",
+              truthState: "canonical",
+              canonicalSummary: "Alt-Theism treats belief as a layered atlas.",
+              originStory: "Alt-Theism emerged from attempts to reconcile ritual continuity with modern recursive meaning.",
+              governanceModel: "founder-stewarded",
+              viewerFollowing: false,
+              featuredNodeTitles: ["Recursive selfhood"],
+              stats: { pages: 12, nodes: 47, communities: 2, followers: 10 },
+              featuredPages: [],
+              pageIndex: [],
+              featuredNodes: [],
+              nodeIndex: [],
+              debates: [],
+              atlasGraph: {
+                totals: { systems: 1, nodes: 0, edges: 0, crossSystemEdges: 0 },
+                systems: [],
+                nodes: [],
+                edges: [],
+              },
+              history: [
+                {
+                  id: "link-history-1",
+                  eventType: "link_revision",
+                  title: "Recursive selfhood -> Protected dissent",
+                  summary: "Updated relationship to critiques with Protected dissent.",
+                  actorDisplayName: "User",
+                  createdAt: "2026-03-27",
+                  href: "/nodes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                },
+              ],
+              branches: [],
+              community: { slug: "alt-theism-forum", title: "Alt-Theism Forum", postCount: 28 },
+              atlasSnapshot: [],
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+
+      throw new Error(`Unhandled fetch in test: ${url}`);
+    }) as typeof fetch;
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={["/systems/alt-theism/history"]}>
+          <Routes>
+            <Route path="/systems/:systemSlug/history" element={<SystemDetailPage section="history" />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText("Recursive selfhood -> Protected dissent")).toBeInTheDocument();
+    expect(screen.getByText(/link revision by User/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /open event target/i })).toHaveAttribute(
+      "href",
+      "/nodes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    );
+  });
 });
