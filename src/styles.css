@@ -271,6 +271,12 @@ h2 {
   gap: 0.75rem;
 }
 
+.atlas-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
 .atlas-system-legend {
   display: flex;
   flex-wrap: wrap;
@@ -461,6 +467,17 @@ h2 {
   background: rgba(255, 252, 246, 0.8);
 }
 
+.atlas-preset-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.75rem;
+  align-items: end;
+}
+
+.atlas-preset-button {
+  justify-content: flex-start;
+}
+
 .subnav {
   display: flex;
   flex-wrap: wrap;
@@ -549,8 +566,13 @@ h2 {
   }
 
   .atlas-toolbar,
+  .atlas-filter-grid,
   .atlas-node-list,
   .relationship-filters {
+    grid-template-columns: 1fr;
+  }
+
+  .atlas-preset-actions {
     grid-template-columns: 1fr;
   }
 

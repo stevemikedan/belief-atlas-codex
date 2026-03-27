@@ -7,6 +7,7 @@ import { AtlasPage } from "./AtlasPage";
 describe("AtlasPage", () => {
   it("filters atlas nodes, updates the inspector panel, and authors a relationship from atlas", async () => {
     const user = userEvent.setup();
+    window.localStorage.clear();
     let graph = {
       totals: {
         systems: 2,
@@ -372,10 +373,40 @@ describe("AtlasPage", () => {
       "href",
       "/compare?left=alt-theism&right=civic-pluralism",
     );
+
+    await user.selectOptions(screen.getByLabelText("Filter atlas by relationship type"), "analogous_to");
+    expect(screen.getAllByText(/analogous to/i).length).toBeGreaterThan(0);
+    expect(
+      within(screen.getByRole("heading", { name: /connected relationships/i }).parentElement as HTMLElement).queryByText(
+        /^supports$/i,
+      ),
+    ).not.toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText("Select node to trace path to"), "node-3");
+    await user.selectOptions(screen.getByLabelText("Filter atlas by minimum relationship confidence"), "0.75");
+    await user.selectOptions(screen.getByLabelText("Select node to trace path to"), "node-3");
+    expect(screen.getByText(/No visible path reaches that node with the current filters\./i)).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText("Filter atlas by relationship type"), "all");
+    await user.selectOptions(screen.getByLabelText("Filter atlas by minimum relationship confidence"), "0");
+    await user.selectOptions(screen.getByLabelText("Choose atlas route strategy"), "strongest");
     await user.selectOptions(screen.getByLabelText("Select node to trace path to"), "node-3");
 
     expect(screen.getByText(/1 hop from Recursive selfhood to Reciprocity\./i)).toBeInTheDocument();
-    expect(within(screen.getByLabelText("Atlas traced path")).getByText(/Recursive selfhood -> Reciprocity/i)).toBeInTheDocument();
+    expect(screen.getByText(/Route score 1.96 using edge strength\./i)).toBeInTheDocument();
+    expect(
+      within(screen.getByLabelText("Atlas traced path")).getByText(/Weight 2 \| Confidence 58%/i),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByLabelText("Atlas traced path")).getByText(/Recursive selfhood -> Reciprocity/i),
+    ).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Name saved atlas view"), "Bridge trace");
+    await user.click(screen.getByRole("button", { name: /save current view/i }));
+    expect(within(screen.getByLabelText("Saved atlas views")).getByRole("button", { name: "Bridge trace" })).toBeInTheDocument();
+    expect((screen.getByLabelText("Shareable atlas URL") as HTMLInputElement).value).toContain(
+      "route=strongest",
+    );
 
     await user.type(screen.getByLabelText("Search target nodes from atlas"), "prot");
     await user.selectOptions(screen.getByLabelText("Select target node from atlas"), "node-4");
@@ -399,9 +430,15 @@ describe("AtlasPage", () => {
     await user.click(screen.getByRole("button", { name: /^save$/i }));
 
     expect(await screen.findByText(/retuned from atlas editing\./i)).toBeInTheDocument();
-    expect(screen.getByText(/weight 5 \| confidence 91%/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/weight 5 \| confidence 91%/i).length).toBeGreaterThan(0);
 
     await user.selectOptions(screen.getByLabelText("Filter selected relationships by direction"), "outgoing");
+    await user.selectOptions(screen.getByLabelText("Filter atlas by edge scope"), "cross-system");
+    await user.selectOptions(screen.getByLabelText("Filter atlas by relationship type"), "supports");
+    expect(screen.getByText(/No visible relationships for the current filter set\./i)).toBeInTheDocument();
+    await user.click(within(screen.getByLabelText("Saved atlas views")).getByRole("button", { name: "Bridge trace" }));
+    expect(await screen.findByText(/1 hop from Recursive selfhood to Reciprocity\./i)).toBeInTheDocument();
+    expect(screen.getByDisplayValue(/route=strongest/i)).toBeInTheDocument();
 
     await user.click(screen.getAllByRole("button", { name: /^remove$/i })[0]);
 

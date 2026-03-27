@@ -1,4 +1,4 @@
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { EmptyState, ErrorState, LoadingState } from "../components/QueryStates";
 import { AtlasGraphView } from "../components/AtlasGraphView";
@@ -19,6 +19,14 @@ const relationshipOptions = [
   "geographically_associated_with",
   "historically_associated_with",
 ] as const;
+const routeModeOptions = ["shortest", "strongest"] as const;
+const edgeScopeOptions = ["all", "cross-system", "internal"] as const;
+const presetStorageKey = "belief-atlas:saved-views";
+
+type SavedAtlasPreset = {
+  name: string;
+  params: string;
+};
 
 export function AtlasPage() {
   const atlas = useAtlas();
@@ -53,7 +61,56 @@ export function AtlasPage() {
   const [editingConfidence, setEditingConfidence] = useState("");
   const [editingError, setEditingError] = useState<string | null>(null);
   const [pathTargetNodeId, setPathTargetNodeId] = useState("");
+  const [edgeTypeFilter, setEdgeTypeFilter] = useState(searchParams.get("edgeType") ?? "all");
+  const [edgeScopeFilter, setEdgeScopeFilter] = useState<"all" | "cross-system" | "internal">(
+    (searchParams.get("edgeScope") as "all" | "cross-system" | "internal") ?? "all",
+  );
+  const [minimumWeight, setMinimumWeight] = useState(searchParams.get("minWeight") ?? "0");
+  const [minimumConfidence, setMinimumConfidence] = useState(searchParams.get("minConfidence") ?? "0");
+  const [routeMode, setRouteMode] = useState<(typeof routeModeOptions)[number]>(
+    (searchParams.get("route") as (typeof routeModeOptions)[number]) ?? "shortest",
+  );
+  const [savedViews, setSavedViews] = useState<SavedAtlasPreset[]>([]);
+  const [presetName, setPresetName] = useState("");
   const relationshipSearch = useSearch(relationshipSearchTerm);
+
+  useEffect(() => {
+    setSystemFilter(searchParams.get("system") ?? "all");
+    setTruthStateFilter(
+      (searchParams.get("truth") as (typeof truthStateOptions)[number]) ?? "all",
+    );
+    setQuery(searchParams.get("q") ?? "");
+    setSelectedNodeId(searchParams.get("node"));
+    setLayoutMode(searchParams.get("layout") === "cluster" ? "cluster" : "system");
+    setEdgeTypeFilter(searchParams.get("edgeType") ?? "all");
+    setEdgeScopeFilter(
+      (searchParams.get("edgeScope") as "all" | "cross-system" | "internal") ?? "all",
+    );
+    setMinimumWeight(searchParams.get("minWeight") ?? "0");
+    setMinimumConfidence(searchParams.get("minConfidence") ?? "0");
+    setRouteMode(
+      (searchParams.get("route") as (typeof routeModeOptions)[number]) ?? "shortest",
+    );
+    setPathTargetNodeId(searchParams.get("target") ?? "");
+  }, [searchParams]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+
+    try {
+      const raw = window.localStorage.getItem(presetStorageKey);
+      if (!raw) {
+        return;
+      }
+
+      const parsed = JSON.parse(raw) as SavedAtlasPreset[];
+      setSavedViews(Array.isArray(parsed) ? parsed : []);
+    } catch {
+      setSavedViews([]);
+    }
+  }, []);
 
   const graph = atlas.data?.graph;
 
@@ -85,9 +142,33 @@ export function AtlasPage() {
     });
 
     const nodeIds = new Set(nodes.map((node) => node.id));
-    const edges = graph.edges.filter(
-      (edge) => nodeIds.has(edge.sourceId) && nodeIds.has(edge.targetId),
-    );
+    const edges = graph.edges.filter((edge) => {
+      if (!nodeIds.has(edge.sourceId) || !nodeIds.has(edge.targetId)) {
+        return false;
+      }
+
+      if (edgeTypeFilter !== "all" && edge.relationship !== edgeTypeFilter) {
+        return false;
+      }
+
+      if (edgeScopeFilter === "cross-system" && !edge.crossSystem) {
+        return false;
+      }
+
+      if (edgeScopeFilter === "internal" && edge.crossSystem) {
+        return false;
+      }
+
+      if (Number(minimumWeight) > 0 && (edge.weight ?? 0) < Number(minimumWeight)) {
+        return false;
+      }
+
+      if (Number(minimumConfidence) > 0 && (edge.confidence ?? 0) < Number(minimumConfidence)) {
+        return false;
+      }
+
+      return true;
+    });
 
     const selectedNode = nodes.find((node) => node.id === selectedNodeId) ?? nodes[0] ?? null;
     const selectedEdges = selectedNode
@@ -97,7 +178,17 @@ export function AtlasPage() {
       : [];
 
     return { nodes, edges, selectedNode, selectedEdges };
-  }, [graph, query, selectedNodeId, systemFilter, truthStateFilter]);
+  }, [
+    edgeScopeFilter,
+    edgeTypeFilter,
+    graph,
+    minimumConfidence,
+    minimumWeight,
+    query,
+    selectedNodeId,
+    systemFilter,
+    truthStateFilter,
+  ]);
 
   if (atlas.isLoading) {
     return (
@@ -177,8 +268,18 @@ export function AtlasPage() {
     ? (filtered?.nodes ?? []).filter((node) => node.id !== selectedNode.id)
     : [];
   const tracedPath = selectedNode
-    ? findPathBetweenNodes(filtered?.nodes ?? [], filtered?.edges ?? [], selectedNode.id, pathTargetNodeId)
+    ? findPathBetweenNodes(
+        filtered?.nodes ?? [],
+        filtered?.edges ?? [],
+        selectedNode.id,
+        pathTargetNodeId,
+        routeMode,
+      )
     : null;
+  const shareableUrl =
+    typeof window === "undefined"
+      ? `/atlas?${searchParams.toString()}`
+      : `${window.location.origin}/atlas${searchParams.toString() ? `?${searchParams.toString()}` : ""}`;
 
   function syncAtlasParams(next: {
     system?: string;
@@ -186,6 +287,12 @@ export function AtlasPage() {
     q?: string;
     node?: string | null;
     layout?: "system" | "cluster";
+    edgeType?: string;
+    edgeScope?: "all" | "cross-system" | "internal";
+    minWeight?: string;
+    minConfidence?: string;
+    route?: (typeof routeModeOptions)[number];
+    target?: string | null;
   }) {
     const params = new URLSearchParams(searchParams);
 
@@ -204,8 +311,48 @@ export function AtlasPage() {
     if (next.layout !== undefined) {
       next.layout === "system" ? params.delete("layout") : params.set("layout", next.layout);
     }
+    if (next.edgeType !== undefined) {
+      next.edgeType === "all" ? params.delete("edgeType") : params.set("edgeType", next.edgeType);
+    }
+    if (next.edgeScope !== undefined) {
+      next.edgeScope === "all" ? params.delete("edgeScope") : params.set("edgeScope", next.edgeScope);
+    }
+    if (next.minWeight !== undefined) {
+      next.minWeight === "0" ? params.delete("minWeight") : params.set("minWeight", next.minWeight);
+    }
+    if (next.minConfidence !== undefined) {
+      next.minConfidence === "0"
+        ? params.delete("minConfidence")
+        : params.set("minConfidence", next.minConfidence);
+    }
+    if (next.route !== undefined) {
+      next.route === "shortest" ? params.delete("route") : params.set("route", next.route);
+    }
+    if (next.target !== undefined) {
+      next.target ? params.set("target", next.target) : params.delete("target");
+    }
 
     setSearchParams(params, { replace: true });
+  }
+
+  function saveCurrentView() {
+    const trimmedName = presetName.trim();
+    if (!trimmedName || typeof window === "undefined") {
+      return;
+    }
+
+    const nextPresets = [
+      { name: trimmedName, params: searchParams.toString() },
+      ...savedViews.filter((preset) => preset.name !== trimmedName),
+    ].slice(0, 8);
+
+    window.localStorage.setItem(presetStorageKey, JSON.stringify(nextPresets));
+    setSavedViews(nextPresets);
+    setPresetName("");
+  }
+
+  function applySavedView(paramsString: string) {
+    setSearchParams(new URLSearchParams(paramsString), { replace: false });
   }
 
   async function onCreateRelationship(event: FormEvent) {
@@ -368,6 +515,87 @@ export function AtlasPage() {
             >
               <option value="system">System bands</option>
               <option value="cluster">Cluster islands</option>
+            </select>
+          </label>
+        </div>
+
+        <div className="atlas-filter-grid">
+          <label className="field">
+            <span>Relationship type</span>
+            <select
+              aria-label="Filter atlas by relationship type"
+              value={edgeTypeFilter}
+              onChange={(event) => {
+                const next = event.target.value;
+                setEdgeTypeFilter(next);
+                syncAtlasParams({ edgeType: next, target: null });
+              }}
+            >
+              <option value="all">All relationships</option>
+              {relationshipOptions.map((option) => (
+                <option key={option} value={option}>
+                  {option.replace(/_/g, " ")}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>Edge scope</span>
+            <select
+              aria-label="Filter atlas by edge scope"
+              value={edgeScopeFilter}
+              onChange={(event) => {
+                const next = event.target.value as "all" | "cross-system" | "internal";
+                setEdgeScopeFilter(next);
+                syncAtlasParams({ edgeScope: next, target: null });
+              }}
+            >
+              {edgeScopeOptions.map((option) => (
+                <option key={option} value={option}>
+                  {option === "all"
+                    ? "All edges"
+                    : option === "cross-system"
+                      ? "Cross-system only"
+                      : "Internal only"}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>Minimum weight</span>
+            <select
+              aria-label="Filter atlas by minimum relationship weight"
+              value={minimumWeight}
+              onChange={(event) => {
+                const next = event.target.value;
+                setMinimumWeight(next);
+                syncAtlasParams({ minWeight: next, target: null });
+              }}
+            >
+              <option value="0">Any weight</option>
+              <option value="1">1+</option>
+              <option value="2">2+</option>
+              <option value="3">3+</option>
+              <option value="4">4+</option>
+              <option value="5">5 only</option>
+            </select>
+          </label>
+          <label className="field">
+            <span>Minimum confidence</span>
+            <select
+              aria-label="Filter atlas by minimum relationship confidence"
+              value={minimumConfidence}
+              onChange={(event) => {
+                const next = event.target.value;
+                setMinimumConfidence(next);
+                syncAtlasParams({ minConfidence: next, target: null });
+              }}
+            >
+              <option value="0">Any confidence</option>
+              <option value="0.25">25%+</option>
+              <option value="0.5">50%+</option>
+              <option value="0.75">75%+</option>
+              <option value="0.9">90%+</option>
             </select>
           </label>
         </div>
@@ -677,11 +905,30 @@ export function AtlasPage() {
                 <span className="eyebrow">Path Trace</span>
                 <h3>Trace a route from {selectedNode.label}</h3>
                 <label className="field">
+                  <span>Route strategy</span>
+                  <select
+                    aria-label="Choose atlas route strategy"
+                    value={routeMode}
+                    onChange={(event) => {
+                      const next = event.target.value as (typeof routeModeOptions)[number];
+                      setRouteMode(next);
+                      syncAtlasParams({ route: next });
+                    }}
+                  >
+                    <option value="shortest">Shortest path</option>
+                    <option value="strongest">Strongest path</option>
+                  </select>
+                </label>
+                <label className="field">
                   <span>Target node</span>
                   <select
                     aria-label="Select node to trace path to"
                     value={pathTargetNodeId}
-                    onChange={(event) => setPathTargetNodeId(event.target.value)}
+                    onChange={(event) => {
+                      const next = event.target.value;
+                      setPathTargetNodeId(next);
+                      syncAtlasParams({ target: next || null });
+                    }}
                   >
                     <option value="">Choose a visible node</option>
                     {traceableTargets.map((node) => (
@@ -698,6 +945,10 @@ export function AtlasPage() {
                         {tracedPath.edgeIds.length} hop{tracedPath.edgeIds.length === 1 ? "" : "s"} from{" "}
                         {selectedNode.label} to {tracedPath.targetLabel}.
                       </p>
+                      <p>
+                        Route score {tracedPath.score.toFixed(2)} using{" "}
+                        {routeMode === "shortest" ? "hop count" : "edge strength"}.
+                      </p>
                       <div className="stack" aria-label="Atlas traced path">
                         {tracedPath.steps.map((step, index) => (
                           <div key={`${step.edgeId}-${index}`} className="relationship-card">
@@ -705,6 +956,12 @@ export function AtlasPage() {
                               {step.fromLabel} {"->"} {step.toLabel}
                             </strong>
                             <p>{step.relationship.replace(/_/g, " ")}</p>
+                            <p>
+                              {step.weight !== null ? `Weight ${step.weight}` : "Unweighted"}
+                              {step.confidence !== null
+                                ? ` | Confidence ${Math.round(step.confidence * 100)}%`
+                                : ""}
+                            </p>
                             {step.crossSystem ? <span className="chip">Cross-system hop</span> : null}
                           </div>
                         ))}
@@ -811,6 +1068,50 @@ export function AtlasPage() {
                 </form>
               ) : null}
 
+              <div className="panel stack">
+                <span className="eyebrow">Share View</span>
+                <h3>Save or share this atlas view</h3>
+                <label className="field">
+                  <span>Shareable URL</span>
+                  <input aria-label="Shareable atlas URL" value={shareableUrl} readOnly />
+                </label>
+                <div className="atlas-preset-actions">
+                  <label className="field">
+                    <span>Preset name</span>
+                    <input
+                      aria-label="Name saved atlas view"
+                      value={presetName}
+                      onChange={(event) => setPresetName(event.target.value)}
+                      placeholder="Cross-system bridges"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    className="button button-secondary"
+                    onClick={saveCurrentView}
+                    disabled={!presetName.trim()}
+                  >
+                    Save current view
+                  </button>
+                </div>
+                {savedViews.length ? (
+                  <div className="stack" aria-label="Saved atlas views">
+                    {savedViews.map((preset) => (
+                      <button
+                        key={preset.name}
+                        type="button"
+                        className="button button-secondary atlas-preset-button"
+                        onClick={() => applySavedView(preset.params)}
+                      >
+                        {preset.name}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <p>No saved views yet.</p>
+                )}
+              </div>
+
               <Link className="button button-primary" to={`/nodes/${selectedNode.id}`}>
                 Open node detail
               </Link>
@@ -870,9 +1171,12 @@ function findPathBetweenNodes(
     targetId: string;
     relationship: string;
     crossSystem: boolean;
+    weight: number | null;
+    confidence: number | null;
   }[],
   sourceId: string,
   targetId: string,
+  routeMode: "shortest" | "strongest",
 ) {
   if (!targetId || sourceId === targetId) {
     return null;
@@ -890,6 +1194,8 @@ function findPathBetweenNodes(
       edgeId: string;
       relationship: string;
       crossSystem: boolean;
+      weight: number | null;
+      confidence: number | null;
     }[]
   >();
 
@@ -900,6 +1206,8 @@ function findPathBetweenNodes(
       edgeId: edge.id,
       relationship: edge.relationship,
       crossSystem: edge.crossSystem,
+      weight: edge.weight,
+      confidence: edge.confidence,
     });
     neighbors.set(edge.sourceId, sourceNeighbors);
 
@@ -909,12 +1217,12 @@ function findPathBetweenNodes(
       edgeId: edge.id,
       relationship: edge.relationship,
       crossSystem: edge.crossSystem,
+      weight: edge.weight,
+      confidence: edge.confidence,
     });
     neighbors.set(edge.targetId, targetNeighbors);
   }
 
-  const queue = [sourceId];
-  const visited = new Set(queue);
   const previous = new Map<
     string,
     {
@@ -922,32 +1230,57 @@ function findPathBetweenNodes(
       edgeId: string;
       relationship: string;
       crossSystem: boolean;
+      weight: number | null;
+      confidence: number | null;
     }
   >();
+  const distances = new Map<string, number>([[sourceId, 0]]);
+  const queue = new Set(nodes.map((node) => node.id));
 
-  while (queue.length) {
-    const current = queue.shift();
-    if (!current) {
+  while (queue.size) {
+    let current: string | null = null;
+    let currentDistance = Number.POSITIVE_INFINITY;
+
+    for (const nodeId of queue) {
+      const distance = distances.get(nodeId) ?? Number.POSITIVE_INFINITY;
+      if (distance < currentDistance) {
+        current = nodeId;
+        currentDistance = distance;
+      }
+    }
+
+    if (!current || currentDistance === Number.POSITIVE_INFINITY) {
       break;
     }
 
+    queue.delete(current);
     if (current === targetId) {
       break;
     }
 
     for (const neighbor of neighbors.get(current) ?? []) {
-      if (visited.has(neighbor.nodeId)) {
+      if (!queue.has(neighbor.nodeId)) {
         continue;
       }
 
-      visited.add(neighbor.nodeId);
-      previous.set(neighbor.nodeId, {
-        fromId: current,
-        edgeId: neighbor.edgeId,
-        relationship: neighbor.relationship,
-        crossSystem: neighbor.crossSystem,
-      });
-      queue.push(neighbor.nodeId);
+      const edgeCost =
+        routeMode === "shortest"
+          ? 1
+          : calculateWeightedEdgeCost(neighbor.weight, neighbor.confidence, neighbor.crossSystem);
+      const nextDistance = currentDistance + edgeCost;
+      const knownDistance = distances.get(neighbor.nodeId) ?? Number.POSITIVE_INFINITY;
+
+      if (nextDistance < knownDistance) {
+        distances.set(neighbor.nodeId, nextDistance);
+        previous.set(neighbor.nodeId, {
+          fromId: current,
+          edgeId: neighbor.edgeId,
+          relationship: neighbor.relationship,
+          crossSystem: neighbor.crossSystem,
+          weight: neighbor.weight,
+          confidence: neighbor.confidence,
+        });
+      }
     }
   }
 
@@ -963,6 +1296,8 @@ function findPathBetweenNodes(
     toLabel: string;
     relationship: string;
     crossSystem: boolean;
+    weight: number | null;
+    confidence: number | null;
   }[] = [];
   let cursor = targetId;
 
@@ -980,6 +1315,8 @@ function findPathBetweenNodes(
       toLabel: nodeMap.get(cursor)?.label ?? cursor,
       relationship: prior.relationship,
       crossSystem: prior.crossSystem,
+      weight: prior.weight,
+      confidence: prior.confidence,
     });
     cursor = prior.fromId;
   }
@@ -988,6 +1325,34 @@ function findPathBetweenNodes(
     nodeIds: [sourceId, ...steps.map((step) => step.toId)],
     edgeIds: steps.map((step) => step.edgeId),
     steps,
+    score:
+      routeMode === "shortest"
+        ? steps.length
+        : Number(
+            steps.reduce(
+              (total, step) =>
+                total +
+                calculateRouteStrengthScore(step.weight, step.confidence, step.crossSystem),
+              0,
+            ).toFixed(2),
+          ),
     targetLabel: nodeMap.get(targetId)?.label ?? targetId,
   };
+}
+
+function calculateWeightedEdgeCost(
+  weight: number | null,
+  confidence: number | null,
+  crossSystem: boolean,
+) {
+  const strength = calculateRouteStrengthScore(weight, confidence, crossSystem);
+  return Math.max(0.2, 2.6 - strength);
+}
+
+function calculateRouteStrengthScore(
+  weight: number | null,
+  confidence: number | null,
+  crossSystem: boolean,
+) {
+  return (weight ?? 1) * 0.45 + (confidence ?? 0) * 1.4 + (crossSystem ? 0.25 : 0);
 }
