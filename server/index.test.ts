@@ -595,6 +595,7 @@ describe("Belief Atlas API", () => {
     const detailResponse = await request(app).get("/api/v1/systems/alt-theism");
     expect(detailResponse.status).toBe(200);
     expect(detailResponse.body.data.branches.length).toBeGreaterThan(0);
+    expect(detailResponse.body.data.history.length).toBeGreaterThan(0);
   });
 
   it("returns a public profile by handle", async () => {

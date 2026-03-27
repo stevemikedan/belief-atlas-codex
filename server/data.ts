@@ -75,6 +75,26 @@ export const systems: SystemDetailRecord[] = [
     debates: [
       { id: "debate-1", title: "Does ritual create truth or reveal it?", summary: "Core debate on whether ritual has generative or descriptive authority." }
     ],
+    history: [
+      {
+        id: "history-alt-page-1",
+        eventType: "page_revision",
+        title: "Alt-Theism Overview",
+        summary: "Seeded canonical overview",
+        actorDisplayName: "Belief Atlas Admin",
+        createdAt: "2026-03-26",
+        href: "/pages/alt-theism-overview",
+      },
+      {
+        id: "history-alt-node-1",
+        eventType: "node_revision",
+        title: "Recursive selfhood",
+        summary: "Seeded canonical concept",
+        actorDisplayName: "Belief Atlas Admin",
+        createdAt: "2026-03-26",
+        href: "/nodes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      },
+    ],
     branches: [],
     community: {
       slug: "alt-theism-forum",
@@ -153,6 +173,26 @@ export const systems: SystemDetailRecord[] = [
     ],
     debates: [
       { id: "debate-2", title: "Can pluralism defend itself without becoming coercive?", summary: "Debate on limits of tolerance and civic enforcement." }
+    ],
+    history: [
+      {
+        id: "history-civic-page-1",
+        eventType: "page_revision",
+        title: "Civic Pluralism Overview",
+        summary: "Seeded comparative overview",
+        actorDisplayName: "Belief Atlas Admin",
+        createdAt: "2026-03-26",
+        href: "/pages/civic-pluralism-overview",
+      },
+      {
+        id: "history-civic-node-1",
+        eventType: "node_revision",
+        title: "Protected dissent",
+        summary: "Seeded protected dissent claim",
+        actorDisplayName: "Mira",
+        createdAt: "2026-03-26",
+        href: "/nodes/dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+      },
     ],
     branches: [],
     community: {

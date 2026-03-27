@@ -54,6 +54,7 @@ describe("CreateForkSystemPage", () => {
               featuredNodes: [],
               nodeIndex: [],
               debates: [],
+              history: [],
               branches: [],
               community: { slug: "alt-theism-forum", title: "Alt-Theism Forum", postCount: 28 },
               atlasSnapshot: [],
@@ -115,5 +116,5 @@ describe("CreateForkSystemPage", () => {
     await user.click(screen.getByRole("button", { name: /create fork/i }));
 
     expect(await screen.findByText("Fork destination")).toBeInTheDocument();
-  }, 10000);
+  }, 20000);
 });

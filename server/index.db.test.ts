@@ -65,6 +65,14 @@ describeDb("Belief Atlas API database mode", () => {
       .set("x-session-token", token);
     expect(system.status).toBe(200);
     expect(system.body.data.branches.some((branch: { slug: string }) => branch.slug === "alt-theism-reform")).toBe(true);
+    expect(
+      system.body.data.history.some(
+        (entry: { eventType: string; href: string; title: string }) =>
+          entry.eventType === "branch_event" &&
+          entry.href === "/systems/alt-theism-reform" &&
+          entry.title === "Alt-Theism Reform",
+      ),
+    ).toBe(true);
 
     const community = await request(app)
       .get("/api/v1/communities/alt-theism-forum")

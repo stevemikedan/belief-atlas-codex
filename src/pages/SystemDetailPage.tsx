@@ -243,6 +243,31 @@ export function SystemDetailPage({ section }: { section: keyof typeof labels }) 
                 <p>No structured debates are recorded for this system yet.</p>
               )}
             </>
+          ) : section === "history" ? (
+            <>
+              <p>{sectionCopy(section, data)}</p>
+              {data.history.length ? (
+                data.history.map((entry) => (
+                  <div key={entry.id} className="relationship-card">
+                    <div className="card-header">
+                      <strong>{entry.title}</strong>
+                      <span className="muted">{entry.createdAt}</span>
+                    </div>
+                    <p>{entry.summary}</p>
+                    <p className="muted">
+                      {entry.eventType.replace("_", " ")} by {entry.actorDisplayName}
+                    </p>
+                    <div className="hero-actions">
+                      <Link className="button button-secondary" to={entry.href}>
+                        Open event target
+                      </Link>
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <p>No revision or branch activity is recorded for this system yet.</p>
+              )}
+            </>
           ) : section === "community" ? (
             <>
               <p>{sectionCopy(section, data)}</p>

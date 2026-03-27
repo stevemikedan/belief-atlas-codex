@@ -103,6 +103,7 @@ function createMockContentService(): ContentService {
         featuredNodes: [],
         nodeIndex: [],
         debates: [],
+        history: [],
         branches: [],
         viewerFollowing: false,
         community: {
@@ -163,6 +164,7 @@ function createMockContentService(): ContentService {
         featuredNodes: [],
         nodeIndex: [],
         debates: [],
+        history: [],
         branches: [],
         viewerFollowing: false,
         community: {
@@ -538,8 +540,39 @@ function createMockContentService(): ContentService {
         return null;
       }
 
+      const pageHistory = pages
+        .filter((page) => page.system.id === system.id)
+        .flatMap((page) =>
+          page.revisions.map((revision) => ({
+            id: revision.id,
+            eventType: "page_revision" as const,
+            title: page.title,
+            summary: revision.changeSummary,
+            actorDisplayName: revision.editorDisplayName,
+            createdAt: revision.createdAt,
+            href: `/pages/${page.slug}`,
+          })),
+        );
+
+      const nodeHistory = nodes
+        .filter((node) => node.system.id === system.id)
+        .flatMap((node) =>
+          node.revisions.map((revision) => ({
+            id: revision.id,
+            eventType: "node_revision" as const,
+            title: node.title,
+            summary: revision.changeSummary,
+            actorDisplayName: revision.editorDisplayName,
+            createdAt: revision.createdAt,
+            href: `/nodes/${node.id}`,
+          })),
+        );
+
       return {
         ...system,
+        history: [...system.history, ...pageHistory, ...nodeHistory]
+          .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
+          .slice(0, 12),
         branches: (mockBranches.get(system.id) ?? [])
           .map((item) => {
             const child = systems.find((candidate) => candidate.id === item.childSystemId);
@@ -1300,7 +1333,7 @@ function createDatabaseContentService(): ContentService {
         return null;
       }
 
-      const [featuredPages, pageIndex, featuredNodes, nodeIndex, community, pageCount, nodeCount, followerCount, viewerFollow, branchRows] =
+      const [featuredPages, pageIndex, featuredNodes, nodeIndex, community, pageCount, nodeCount, followerCount, viewerFollow, branchRows, pageHistoryRows, nodeHistoryRows] =
         await Promise.all([
           db
             .select({
@@ -1383,10 +1416,44 @@ function createDatabaseContentService(): ContentService {
               slug: systemsTable.slug,
               name: systemsTable.name,
               relationshipLabel: branchesTable.relationshipLabel,
+              reason: branchesTable.reason,
+              createdAt: branchesTable.createdAt,
+              createdByDisplayName: profilesTable.displayName,
             })
             .from(branchesTable)
             .innerJoin(systemsTable, eq(systemsTable.id, branchesTable.childSystemId))
+            .leftJoin(profilesTable, eq(profilesTable.userId, branchesTable.createdBy))
             .where(eq(branchesTable.parentSystemId, system.id)),
+          db
+            .select({
+              id: revisionsTable.id,
+              changeSummary: revisionsTable.changeSummary,
+              createdAt: revisionsTable.createdAt,
+              editorDisplayName: profilesTable.displayName,
+              pageTitle: pagesTable.title,
+              pageSlug: pagesTable.slug,
+            })
+            .from(revisionsTable)
+            .innerJoin(pagesTable, eq(pagesTable.id, revisionsTable.targetId))
+            .leftJoin(profilesTable, eq(profilesTable.userId, revisionsTable.editorId))
+            .where(and(eq(revisionsTable.targetType, "page"), eq(pagesTable.systemId, system.id)))
+            .orderBy(desc(revisionsTable.createdAt))
+            .limit(8),
+          db
+            .select({
+              id: revisionsTable.id,
+              changeSummary: revisionsTable.changeSummary,
+              createdAt: revisionsTable.createdAt,
+              editorDisplayName: profilesTable.displayName,
+              nodeTitle: nodesTable.title,
+              nodeId: nodesTable.id,
+            })
+            .from(revisionsTable)
+            .innerJoin(nodesTable, eq(nodesTable.id, revisionsTable.targetId))
+            .leftJoin(profilesTable, eq(profilesTable.userId, revisionsTable.editorId))
+            .where(and(eq(revisionsTable.targetType, "node"), eq(nodesTable.systemId, system.id)))
+            .orderBy(desc(revisionsTable.createdAt))
+            .limit(8),
         ]);
 
       const pageTotal = pageCount[0]?.total ?? 0;
@@ -1401,6 +1468,38 @@ function createDatabaseContentService(): ContentService {
                 .where(eq(postsTable.communityId, community.id))
             )[0]?.total ?? 0
           : 0;
+
+      const history = [
+        ...pageHistoryRows.map((item) => ({
+          id: item.id,
+          eventType: "page_revision" as const,
+          title: item.pageTitle,
+          summary: item.changeSummary ?? "Updated page",
+          actorDisplayName: item.editorDisplayName ?? "Unknown editor",
+          createdAt: item.createdAt.toISOString().slice(0, 10),
+          href: `/pages/${item.pageSlug}`,
+        })),
+        ...nodeHistoryRows.map((item) => ({
+          id: item.id,
+          eventType: "node_revision" as const,
+          title: item.nodeTitle,
+          summary: item.changeSummary ?? "Updated node",
+          actorDisplayName: item.editorDisplayName ?? "Unknown editor",
+          createdAt: item.createdAt.toISOString().slice(0, 10),
+          href: `/nodes/${item.nodeId}`,
+        })),
+        ...branchRows.map((item, index) => ({
+          id: `${item.systemId}-${index}`,
+          eventType: "branch_event" as const,
+          title: item.name,
+          summary: item.reason ?? `Branch recorded as ${item.relationshipLabel}.`,
+          actorDisplayName: item.createdByDisplayName ?? "Unknown steward",
+          createdAt: item.createdAt.toISOString().slice(0, 10),
+          href: `/systems/${item.slug}`,
+        })),
+      ]
+        .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
+        .slice(0, 12);
 
       return {
         id: system.id,
@@ -1452,6 +1551,7 @@ function createDatabaseContentService(): ContentService {
           summary: item.summary,
         })),
         debates: [],
+        history,
         branches: branchRows.map((item) => ({
           systemId: item.systemId,
           slug: item.slug,

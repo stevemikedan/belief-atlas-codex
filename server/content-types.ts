@@ -63,6 +63,15 @@ export type SystemDetailRecord = SystemSummaryRecord & {
     title: string;
     summary: string;
   }[];
+  history: {
+    id: string;
+    eventType: "page_revision" | "node_revision" | "branch_event";
+    title: string;
+    summary: string;
+    actorDisplayName: string;
+    createdAt: string;
+    href: string;
+  }[];
   branches: {
     systemId: string;
     slug: string;
