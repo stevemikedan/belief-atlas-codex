@@ -5,8 +5,10 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { CommunityDetailPage } from "./CommunityDetailPage";
 
 describe("CommunityDetailPage", () => {
-  it("creates a post and renders the updated thread list", async () => {
+  it("follows a community, creates a post, and renders the updated thread list", async () => {
     const user = userEvent.setup();
+    let viewerFollowing = false;
+    let followerCount = 12;
     let posts = [
       {
         id: "post-1",
@@ -20,6 +22,25 @@ describe("CommunityDetailPage", () => {
     global.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
 
+      if (url.endsWith("/api/v1/me")) {
+        return new Response(
+          JSON.stringify({
+            data: {
+              user: { id: "user-1", email: "user@example.com", platformRole: "user" },
+              profile: {
+                handle: "user",
+                displayName: "User",
+                bio: null,
+                allowGeoAffinity: false,
+                geoPrecision: "region",
+              },
+              memberships: [],
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+
       if (url.endsWith("/api/v1/communities/alt-theism-forum") && !init?.method) {
         return new Response(
           JSON.stringify({
@@ -30,7 +51,28 @@ describe("CommunityDetailPage", () => {
               description: "Discussion around practice, canon revisions, and branch interpretation.",
               scope: "system",
               postCount: posts.length,
+              followerCount,
+              viewerFollowing,
               posts,
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+
+      if (
+        url.endsWith("/api/v1/communities/33333333-3333-4333-8333-333333333333/follow") &&
+        init?.method === "POST"
+      ) {
+        viewerFollowing = true;
+        followerCount = 13;
+
+        return new Response(
+          JSON.stringify({
+            data: {
+              communityId: "33333333-3333-4333-8333-333333333333",
+              followerCount,
+              viewerFollowing,
             },
           }),
           { status: 200, headers: { "Content-Type": "application/json" } },
@@ -84,6 +126,12 @@ describe("CommunityDetailPage", () => {
     );
 
     expect(await screen.findByText("Existing Thread")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /follow community/i })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /follow community/i }));
+
+    expect(await screen.findByRole("button", { name: /following/i })).toBeInTheDocument();
+    expect(screen.getByText("13 followers")).toBeInTheDocument();
 
     await user.type(screen.getByLabelText("Post Title"), "Fresh Thread");
     await user.type(

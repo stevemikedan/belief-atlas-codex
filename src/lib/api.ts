@@ -126,6 +126,24 @@ export const api = {
       method: "DELETE",
       body: JSON.stringify({}),
     }),
+  followCommunity: (communityId: string) =>
+    mutate<{
+      communityId: string;
+      followerCount: number;
+      viewerFollowing: true;
+    }>(`/api/v1/communities/${communityId}/follow`, {
+      method: "POST",
+      body: JSON.stringify({}),
+    }),
+  unfollowCommunity: (communityId: string) =>
+    mutate<{
+      communityId: string;
+      followerCount: number;
+      viewerFollowing: false;
+    }>(`/api/v1/communities/${communityId}/follow`, {
+      method: "DELETE",
+      body: JSON.stringify({}),
+    }),
   createSystem: (input: CreateSystemInput) =>
     mutate<{
       system: Pick<SystemSummary, "id" | "slug" | "name">;
@@ -352,6 +370,8 @@ export type CommunitySummary = {
 };
 
 export type CommunityDetail = CommunitySummary & {
+  followerCount: number;
+  viewerFollowing: boolean;
   posts: {
     id: string;
     title: string;

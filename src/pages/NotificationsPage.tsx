@@ -1,4 +1,6 @@
+import { Link } from "react-router-dom";
 import { ErrorState, LoadingState } from "../components/QueryStates";
+import type { NotificationItem } from "../lib/api";
 import { useMarkNotificationsRead, useNotifications } from "../hooks/useBeliefAtlas";
 
 export function NotificationsPage() {
@@ -41,7 +43,13 @@ export function NotificationsPage() {
         {notifications.data.map((item) => (
           <article key={item.id} className="panel stack">
             <div className="section-heading">
-              <strong>{item.message}</strong>
+              <strong>
+                {notificationHref(item) ? (
+                  <Link to={notificationHref(item)!}>{item.message}</Link>
+                ) : (
+                  item.message
+                )}
+              </strong>
               <span className={item.readAt ? "truth-badge deprecated" : "truth-badge canonical"}>
                 {item.readAt ? "Read" : "Unread"}
               </span>
@@ -54,4 +62,23 @@ export function NotificationsPage() {
       </div>
     </section>
   );
+}
+
+function notificationHref(item: NotificationItem) {
+  if (!item.entityType || !item.entityId) {
+    return null;
+  }
+
+  switch (item.entityType) {
+    case "post":
+      return `/posts/${item.entityId}`;
+    case "node":
+      return `/nodes/${item.entityId}`;
+    case "page":
+      return `/pages/${item.entityId}`;
+    case "community":
+      return `/communities/${item.entityId}`;
+    default:
+      return null;
+  }
 }

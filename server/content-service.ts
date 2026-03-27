@@ -58,6 +58,7 @@ function createMockContentService(): ContentService {
   >();
   const mockPostVotes = new Map<string, Map<string, -1 | 1>>();
   const mockSystemFollowers = new Map<string, Set<string>>();
+  const mockCommunityFollowers = new Map<string, Set<string>>();
 
   return {
     async listSystems() {
@@ -444,7 +445,44 @@ function createMockContentService(): ContentService {
     async listCommunities() {
       return communities.map(stripCommunityPosts);
     },
-    async getCommunityBySlug(slug) {
+    async followCommunity(communityId, actorUserId) {
+      const community = communities.find((item) => item.id === communityId);
+      if (!community) {
+        throw new Error("Community not found.");
+      }
+
+      const followers = mockCommunityFollowers.get(communityId) ?? new Set<string>();
+      if (!followers.has(actorUserId)) {
+        followers.add(actorUserId);
+        community.followerCount += 1;
+      }
+      mockCommunityFollowers.set(communityId, followers);
+
+      return {
+        communityId,
+        followerCount: community.followerCount,
+        viewerFollowing: true as const,
+      };
+    },
+    async unfollowCommunity(communityId, actorUserId) {
+      const community = communities.find((item) => item.id === communityId);
+      if (!community) {
+        throw new Error("Community not found.");
+      }
+
+      const followers = mockCommunityFollowers.get(communityId) ?? new Set<string>();
+      if (followers.delete(actorUserId)) {
+        community.followerCount = Math.max(0, community.followerCount - 1);
+      }
+      mockCommunityFollowers.set(communityId, followers);
+
+      return {
+        communityId,
+        followerCount: community.followerCount,
+        viewerFollowing: false as const,
+      };
+    },
+    async getCommunityBySlug(slug, actorUserId) {
       const community = communities.find((item) => item.slug === slug) ?? null;
       if (!community) {
         return null;
@@ -452,6 +490,9 @@ function createMockContentService(): ContentService {
 
       return {
         ...community,
+        viewerFollowing: actorUserId
+          ? (mockCommunityFollowers.get(community.id)?.has(actorUserId) ?? false)
+          : false,
         posts: community.posts.map((post) => ({
           ...post,
           score: post.score ?? 0,
@@ -1328,7 +1369,66 @@ function createDatabaseContentService(): ContentService {
         postCount: postCountMap.get(row.id) ?? 0,
       }));
     },
-    async getCommunityBySlug(slug) {
+    async followCommunity(communityId: string, actorUserId: string) {
+      const community = await db.query.communities.findFirst({
+        where: eq(communitiesTable.id, communityId),
+      });
+
+      if (!community) {
+        throw new Error("Community not found.");
+      }
+
+      await db
+        .insert(followsTable)
+        .values({
+          userId: actorUserId,
+          entityType: "community",
+          entityId: communityId,
+        })
+        .onConflictDoNothing();
+
+      const followerCount = await db
+        .select({ total: count(followsTable.id) })
+        .from(followsTable)
+        .where(and(eq(followsTable.entityType, "community"), eq(followsTable.entityId, communityId)));
+
+      return {
+        communityId,
+        followerCount: followerCount[0]?.total ?? 0,
+        viewerFollowing: true as const,
+      };
+    },
+    async unfollowCommunity(communityId: string, actorUserId: string) {
+      const community = await db.query.communities.findFirst({
+        where: eq(communitiesTable.id, communityId),
+      });
+
+      if (!community) {
+        throw new Error("Community not found.");
+      }
+
+      await db
+        .delete(followsTable)
+        .where(
+          and(
+            eq(followsTable.userId, actorUserId),
+            eq(followsTable.entityType, "community"),
+            eq(followsTable.entityId, communityId),
+          ),
+        );
+
+      const followerCount = await db
+        .select({ total: count(followsTable.id) })
+        .from(followsTable)
+        .where(and(eq(followsTable.entityType, "community"), eq(followsTable.entityId, communityId)));
+
+      return {
+        communityId,
+        followerCount: followerCount[0]?.total ?? 0,
+        viewerFollowing: false as const,
+      };
+    },
+    async getCommunityBySlug(slug, actorUserId) {
       const community = await db.query.communities.findFirst({
         where: eq(communitiesTable.slug, slug),
       });
@@ -1337,18 +1437,33 @@ function createDatabaseContentService(): ContentService {
         return null;
       }
 
-      const rows = await db
-        .select({
-          id: postsTable.id,
-          title: postsTable.title,
-          excerpt: postsTable.body,
-          author: sql<string>`'Unknown'`,
-          score: postsTable.score,
-        })
-        .from(postsTable)
-        .where(eq(postsTable.communityId, community.id))
-        .orderBy(desc(postsTable.createdAt))
-        .limit(20);
+      const [rows, followerCount, viewerFollow] = await Promise.all([
+        db
+          .select({
+            id: postsTable.id,
+            title: postsTable.title,
+            excerpt: postsTable.body,
+            author: sql<string>`'Unknown'`,
+            score: postsTable.score,
+          })
+          .from(postsTable)
+          .where(eq(postsTable.communityId, community.id))
+          .orderBy(desc(postsTable.createdAt))
+          .limit(20),
+        db
+          .select({ total: count(followsTable.id) })
+          .from(followsTable)
+          .where(and(eq(followsTable.entityType, "community"), eq(followsTable.entityId, community.id))),
+        actorUserId
+          ? db.query.follows.findFirst({
+              where: and(
+                eq(followsTable.userId, actorUserId),
+                eq(followsTable.entityType, "community"),
+                eq(followsTable.entityId, community.id),
+              ),
+            })
+          : Promise.resolve(undefined),
+      ]);
 
       return {
         id: community.id,
@@ -1357,6 +1472,8 @@ function createDatabaseContentService(): ContentService {
         description: community.description ?? "",
         scope: community.scopeType,
         postCount: rows.length,
+        followerCount: followerCount[0]?.total ?? 0,
+        viewerFollowing: Boolean(viewerFollow),
         posts: rows.map((item) => ({
           ...item,
           excerpt: item.excerpt.slice(0, 140),

@@ -466,8 +466,10 @@ export function createApp() {
     });
   });
 
-  app.get("/api/v1/communities/:slug", (req, res) => {
-    contentService.getCommunityBySlug(req.params.slug).then((community) => {
+  app.get("/api/v1/communities/:slug", async (req, res) => {
+    const me = await getOptionalAuthenticatedUser(req, authService);
+
+    contentService.getCommunityBySlug(req.params.slug, me?.user.id).then((community) => {
       if (!community) {
         return res
           .status(404)
@@ -476,6 +478,54 @@ export function createApp() {
 
       return res.json({ data: community });
     });
+  });
+
+  app.post("/api/v1/communities/:communityId/follow", async (req, res) => {
+    const me = await getAuthenticatedUser(req, res, authService);
+    if (!me) {
+      return;
+    }
+
+    try {
+      const data = await contentService.followCommunity(req.params.communityId, me.user.id);
+      return res.json({ data });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to follow community.";
+      const code = message.includes("not found") ? "NOT_FOUND" : "INTERNAL_ERROR";
+      const status = code === "NOT_FOUND" ? 404 : 500;
+
+      return res.status(status).json({
+        error: {
+          code,
+          message,
+          details: {},
+        },
+      });
+    }
+  });
+
+  app.delete("/api/v1/communities/:communityId/follow", async (req, res) => {
+    const me = await getAuthenticatedUser(req, res, authService);
+    if (!me) {
+      return;
+    }
+
+    try {
+      const data = await contentService.unfollowCommunity(req.params.communityId, me.user.id);
+      return res.json({ data });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to unfollow community.";
+      const code = message.includes("not found") ? "NOT_FOUND" : "INTERNAL_ERROR";
+      const status = code === "NOT_FOUND" ? 404 : 500;
+
+      return res.status(status).json({
+        error: {
+          code,
+          message,
+          details: {},
+        },
+      });
+    }
   });
 
   app.post("/api/v1/communities/:communityId/posts", async (req, res) => {

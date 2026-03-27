@@ -57,6 +57,10 @@ describe("NotificationsPage", () => {
     );
 
     expect(await screen.findByText("User replied to your post.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "User replied to your post." })).toHaveAttribute(
+      "href",
+      "/posts/post-1",
+    );
     await user.click(screen.getByRole("button", { name: /mark all read/i }));
     expect(await screen.findByText("Read")).toBeInTheDocument();
   });

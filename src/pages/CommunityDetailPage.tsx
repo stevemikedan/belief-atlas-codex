@@ -1,12 +1,21 @@
 import { FormEvent, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { EmptyState, ErrorState, LoadingState } from "../components/QueryStates";
-import { useCommunity, useCreatePost } from "../hooks/useBeliefAtlas";
+import {
+  useCommunity,
+  useCreatePost,
+  useFollowCommunity,
+  useMe,
+  useUnfollowCommunity,
+} from "../hooks/useBeliefAtlas";
 
 export function CommunityDetailPage() {
   const { communitySlug = "" } = useParams();
   const community = useCommunity(communitySlug);
   const createPost = useCreatePost();
+  const me = useMe();
+  const followCommunity = useFollowCommunity();
+  const unfollowCommunity = useUnfollowCommunity();
   const data = community.data;
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
@@ -62,6 +71,26 @@ export function CommunityDetailPage() {
         <span className="eyebrow">{data.scope}</span>
         <h1>{communityData.title}</h1>
         <p>{communityData.description}</p>
+        <div className="hero-actions">
+          <span className="muted">{communityData.followerCount} followers</span>
+          {me.data ? (
+            <button
+              type="button"
+              className={communityData.viewerFollowing ? "button button-secondary" : "button button-primary"}
+              onClick={async () => {
+                if (communityData.viewerFollowing) {
+                  await unfollowCommunity.mutateAsync(communityData.id);
+                } else {
+                  await followCommunity.mutateAsync(communityData.id);
+                }
+                await community.refetch();
+              }}
+              disabled={followCommunity.isPending || unfollowCommunity.isPending}
+            >
+              {communityData.viewerFollowing ? "Following" : "Follow community"}
+            </button>
+          ) : null}
+        </div>
       </div>
       <form className="panel stack" onSubmit={onSubmit}>
         <span className="eyebrow">Start A Thread</span>

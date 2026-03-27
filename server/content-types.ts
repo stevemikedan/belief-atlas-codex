@@ -108,6 +108,8 @@ export type CommunitySummaryRecord = {
 };
 
 export type CommunityDetailRecord = CommunitySummaryRecord & {
+  followerCount: number;
+  viewerFollowing: boolean;
   posts: {
     id: string;
     title: string;
@@ -411,8 +413,18 @@ export interface ContentService {
   getSystemBySlug(slug: string, actorUserId?: string | null): Promise<SystemDetailRecord | null>;
   getPageBySlug(slug: string): Promise<PageRecord | null>;
   getNodeById(id: string): Promise<NodeRecord | null>;
+  followCommunity(communityId: string, actorUserId: string): Promise<{
+    communityId: string;
+    followerCount: number;
+    viewerFollowing: true;
+  }>;
+  unfollowCommunity(communityId: string, actorUserId: string): Promise<{
+    communityId: string;
+    followerCount: number;
+    viewerFollowing: false;
+  }>;
   listCommunities(): Promise<CommunitySummaryRecord[]>;
-  getCommunityBySlug(slug: string): Promise<CommunityDetailRecord | null>;
+  getCommunityBySlug(slug: string, actorUserId?: string | null): Promise<CommunityDetailRecord | null>;
   getPostById(id: string, actorUserId?: string | null): Promise<PostDetailRecord | null>;
   search(query: string): Promise<{
     query: string;

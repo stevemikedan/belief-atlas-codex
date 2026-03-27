@@ -206,6 +206,8 @@ export const communities: CommunityDetailRecord[] = [
     description: "Discussion around practice, canon revisions, and branch interpretation.",
     scope: "system",
     postCount: 28,
+    followerCount: 72,
+    viewerFollowing: false,
     posts: [
       { id: "post-1", title: "How should ritual memory be edited?", excerpt: "Debating whether ritual descriptions belong in canon or commentary.", author: "Anika", score: 4 },
       { id: "post-2", title: "Branching doctrine or core revision?", excerpt: "A thread on when a new interpretation becomes a new branch.", author: "Jules", score: 2 }
@@ -218,6 +220,8 @@ export const communities: CommunityDetailRecord[] = [
     description: "Debates and comparative discussion around public ethics and institutions.",
     scope: "system",
     postCount: 16,
+    followerCount: 41,
+    viewerFollowing: false,
     posts: [
       { id: "post-3", title: "Tolerance and enforcement thresholds", excerpt: "Where should institutions draw lines without losing legitimacy?", author: "Mira", score: 1 }
     ]

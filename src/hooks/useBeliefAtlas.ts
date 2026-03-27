@@ -257,6 +257,34 @@ export const useCreatePost = () => {
   });
 };
 
+export const useFollowCommunity = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: api.followCommunity,
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["community"] }),
+        queryClient.invalidateQueries({ queryKey: ["communities"] }),
+      ]);
+    },
+  });
+};
+
+export const useUnfollowCommunity = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: api.unfollowCommunity,
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["community"] }),
+        queryClient.invalidateQueries({ queryKey: ["communities"] }),
+      ]);
+    },
+  });
+};
+
 export const useSystem = (slug: string) =>
   useQuery({
     queryKey: ["system", slug],
