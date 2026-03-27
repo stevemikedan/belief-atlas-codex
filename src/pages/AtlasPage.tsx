@@ -21,6 +21,14 @@ const relationshipOptions = [
 ] as const;
 const routeModeOptions = ["shortest", "strongest"] as const;
 const edgeScopeOptions = ["all", "cross-system", "internal"] as const;
+const pathConstraintOptions = [
+  "all",
+  "affirming",
+  "critical",
+  "analogical",
+  "structural",
+  "contextual",
+] as const;
 const presetStorageKey = "belief-atlas:saved-views";
 
 type SavedAtlasPreset = {
@@ -70,6 +78,9 @@ export function AtlasPage() {
   const [routeMode, setRouteMode] = useState<(typeof routeModeOptions)[number]>(
     (searchParams.get("route") as (typeof routeModeOptions)[number]) ?? "shortest",
   );
+  const [pathConstraint, setPathConstraint] = useState<(typeof pathConstraintOptions)[number]>(
+    (searchParams.get("pathRel") as (typeof pathConstraintOptions)[number]) ?? "all",
+  );
   const [savedViews, setSavedViews] = useState<SavedAtlasPreset[]>([]);
   const [presetName, setPresetName] = useState("");
   const relationshipSearch = useSearch(relationshipSearchTerm);
@@ -90,6 +101,9 @@ export function AtlasPage() {
     setMinimumConfidence(searchParams.get("minConfidence") ?? "0");
     setRouteMode(
       (searchParams.get("route") as (typeof routeModeOptions)[number]) ?? "shortest",
+    );
+    setPathConstraint(
+      (searchParams.get("pathRel") as (typeof pathConstraintOptions)[number]) ?? "all",
     );
     setPathTargetNodeId(searchParams.get("target") ?? "");
   }, [searchParams]);
@@ -274,6 +288,7 @@ export function AtlasPage() {
         selectedNode.id,
         pathTargetNodeId,
         routeMode,
+        pathConstraint,
       )
     : null;
   const shareableUrl =
@@ -292,6 +307,7 @@ export function AtlasPage() {
     minWeight?: string;
     minConfidence?: string;
     route?: (typeof routeModeOptions)[number];
+    pathRel?: (typeof pathConstraintOptions)[number];
     target?: string | null;
   }) {
     const params = new URLSearchParams(searchParams);
@@ -327,6 +343,9 @@ export function AtlasPage() {
     }
     if (next.route !== undefined) {
       next.route === "shortest" ? params.delete("route") : params.set("route", next.route);
+    }
+    if (next.pathRel !== undefined) {
+      next.pathRel === "all" ? params.delete("pathRel") : params.set("pathRel", next.pathRel);
     }
     if (next.target !== undefined) {
       next.target ? params.set("target", next.target) : params.delete("target");
@@ -920,6 +939,25 @@ export function AtlasPage() {
                   </select>
                 </label>
                 <label className="field">
+                  <span>Hop semantics</span>
+                  <select
+                    aria-label="Choose atlas path relationship constraint"
+                    value={pathConstraint}
+                    onChange={(event) => {
+                      const next = event.target.value as (typeof pathConstraintOptions)[number];
+                      setPathConstraint(next);
+                      syncAtlasParams({ pathRel: next, target: pathTargetNodeId || null });
+                    }}
+                  >
+                    <option value="all">Any relationship</option>
+                    <option value="affirming">Affirming hops</option>
+                    <option value="critical">Critical hops</option>
+                    <option value="analogical">Analogies only</option>
+                    <option value="structural">Structural links</option>
+                    <option value="contextual">Contextual associations</option>
+                  </select>
+                </label>
+                <label className="field">
                   <span>Target node</span>
                   <select
                     aria-label="Select node to trace path to"
@@ -949,6 +987,18 @@ export function AtlasPage() {
                         Route score {tracedPath.score.toFixed(2)} using{" "}
                         {routeMode === "shortest" ? "hop count" : "edge strength"}.
                       </p>
+                      <div className="card-grid two-up">
+                        <article className="card">
+                          <span className="eyebrow">Explanation</span>
+                          <p>{tracedPath.explanation.summary}</p>
+                          <p>{tracedPath.explanation.strengthSummary}</p>
+                        </article>
+                        <article className="card">
+                          <span className="eyebrow">Route Profile</span>
+                          <p>{tracedPath.explanation.scopeSummary}</p>
+                          <p>{tracedPath.explanation.constraintSummary}</p>
+                        </article>
+                      </div>
                       <div className="stack" aria-label="Atlas traced path">
                         {tracedPath.steps.map((step, index) => (
                           <div key={`${step.edgeId}-${index}`} className="relationship-card">
@@ -965,6 +1015,14 @@ export function AtlasPage() {
                             {step.crossSystem ? <span className="chip">Cross-system hop</span> : null}
                           </div>
                         ))}
+                      </div>
+                      <div className="panel stack">
+                        <span className="eyebrow">Route Reading</span>
+                        <div aria-label="Atlas path explanation" className="stack-xs">
+                          {tracedPath.explanation.reading.map((line, index) => (
+                            <p key={`${line}-${index}`}>{line}</p>
+                          ))}
+                        </div>
                       </div>
                     </>
                   ) : (
@@ -1177,6 +1235,7 @@ function findPathBetweenNodes(
   sourceId: string,
   targetId: string,
   routeMode: "shortest" | "strongest",
+  pathConstraint: (typeof pathConstraintOptions)[number],
 ) {
   if (!targetId || sourceId === targetId) {
     return null;
@@ -1263,6 +1322,10 @@ function findPathBetweenNodes(
         continue;
       }
 
+      if (!relationshipMatchesConstraint(neighbor.relationship, pathConstraint)) {
+        continue;
+      }
+
       const edgeCost =
         routeMode === "shortest"
           ? 1
@@ -1336,8 +1399,33 @@ function findPathBetweenNodes(
               0,
             ).toFixed(2),
           ),
+    explanation: buildPathExplanation(steps, nodeMap, sourceId, targetId, pathConstraint),
     targetLabel: nodeMap.get(targetId)?.label ?? targetId,
   };
+}
+
+function relationshipMatchesConstraint(
+  relationship: string,
+  pathConstraint: (typeof pathConstraintOptions)[number],
+) {
+  switch (pathConstraint) {
+    case "affirming":
+      return ["supports", "derives_from", "expands_on", "depends_on", "part_of", "branch_of", "influenced_by"].includes(
+        relationship,
+      );
+    case "critical":
+      return ["contradicts", "critiques"].includes(relationship);
+    case "analogical":
+      return relationship === "analogous_to";
+    case "structural":
+      return ["depends_on", "part_of", "branch_of", "derives_from"].includes(relationship);
+    case "contextual":
+      return ["geographically_associated_with", "historically_associated_with", "influenced_by"].includes(
+        relationship,
+      );
+    default:
+      return true;
+  }
 }
 
 function calculateWeightedEdgeCost(
@@ -1355,4 +1443,74 @@ function calculateRouteStrengthScore(
   crossSystem: boolean,
 ) {
   return (weight ?? 1) * 0.45 + (confidence ?? 0) * 1.4 + (crossSystem ? 0.25 : 0);
+}
+
+function buildPathExplanation(
+  steps: {
+    fromId: string;
+    fromLabel: string;
+    toId: string;
+    toLabel: string;
+    relationship: string;
+    crossSystem: boolean;
+    weight: number | null;
+    confidence: number | null;
+  }[],
+  nodeMap: Map<string, { id: string; label: string }>,
+  sourceId: string,
+  targetId: string,
+  pathConstraint: (typeof pathConstraintOptions)[number],
+) {
+  const crossSystemHops = steps.filter((step) => step.crossSystem).length;
+  const strongestHop = steps.reduce<(typeof steps)[number] | null>((best, step) => {
+    if (!best) {
+      return step;
+    }
+    return calculateRouteStrengthScore(step.weight, step.confidence, step.crossSystem) >
+      calculateRouteStrengthScore(best.weight, best.confidence, best.crossSystem)
+      ? step
+      : best;
+  }, null);
+  const weakestHop = steps.reduce<(typeof steps)[number] | null>((weakest, step) => {
+    if (!weakest) {
+      return step;
+    }
+    return calculateRouteStrengthScore(step.weight, step.confidence, step.crossSystem) <
+      calculateRouteStrengthScore(weakest.weight, weakest.confidence, weakest.crossSystem)
+      ? step
+      : weakest;
+  }, null);
+  const summary =
+    steps.length === 1
+      ? `${nodeMap.get(sourceId)?.label ?? sourceId} reaches ${nodeMap.get(targetId)?.label ?? targetId} directly.`
+      : `${nodeMap.get(sourceId)?.label ?? sourceId} reaches ${nodeMap.get(targetId)?.label ?? targetId} through ${steps.length - 1} intermediate belief hop${steps.length === 2 ? "" : "s"}.`;
+  const strengthSummary = strongestHop
+    ? `Strongest hop: ${strongestHop.fromLabel} -> ${strongestHop.toLabel} via ${strongestHop.relationship.replace(/_/g, " ")}.`
+    : "No route strength signal available.";
+  const scopeSummary =
+    crossSystemHops > 0
+      ? `This route crosses systems ${crossSystemHops} time${crossSystemHops === 1 ? "" : "s"}, so it explains a bridge rather than a purely internal chain.`
+      : "This route stays inside one system, so it traces an internal canon chain.";
+  const constraintSummary =
+    pathConstraint === "all"
+      ? "No semantic constraint was applied to route hops."
+      : `Route hops were limited to ${pathConstraint.replace(/_/g, " ")} relationships.`;
+  const reading = steps.map((step, index) => {
+    const strength = calculateRouteStrengthScore(step.weight, step.confidence, step.crossSystem).toFixed(2);
+    const weaknessNote =
+      weakestHop?.fromId === step.fromId &&
+      weakestHop?.toId === step.toId &&
+      weakestHop?.relationship === step.relationship
+        ? " This is the weakest explanatory hop in the route."
+        : "";
+    return `Hop ${index + 1}: ${step.fromLabel} ${step.relationship.replace(/_/g, " ")} ${step.toLabel} (score ${strength}).${weaknessNote}`;
+  });
+
+  return {
+    summary,
+    strengthSummary,
+    scopeSummary,
+    constraintSummary,
+    reading,
+  };
 }

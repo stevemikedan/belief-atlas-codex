@@ -400,6 +400,13 @@ describe("AtlasPage", () => {
     expect(
       within(screen.getByLabelText("Atlas traced path")).getByText(/Recursive selfhood -> Reciprocity/i),
     ).toBeInTheDocument();
+    expect(screen.getByText(/Recursive selfhood reaches Reciprocity directly\./i)).toBeInTheDocument();
+    expect(screen.getByText(/This route crosses systems 1 time/i)).toBeInTheDocument();
+    expect(
+      within(screen.getByLabelText("Atlas path explanation")).getByText(
+        /Hop 1: Recursive selfhood analogous to Reciprocity \(score 1\.96\)\./i,
+      ),
+    ).toBeInTheDocument();
 
     await user.type(screen.getByLabelText("Name saved atlas view"), "Bridge trace");
     await user.click(screen.getByRole("button", { name: /save current view/i }));
@@ -407,6 +414,20 @@ describe("AtlasPage", () => {
     expect((screen.getByLabelText("Shareable atlas URL") as HTMLInputElement).value).toContain(
       "route=strongest",
     );
+
+    await user.selectOptions(
+      screen.getByLabelText("Choose atlas path relationship constraint"),
+      "critical",
+    );
+    await user.selectOptions(screen.getByLabelText("Select node to trace path to"), "node-3");
+    expect(screen.getByText(/No visible path reaches that node with the current filters\./i)).toBeInTheDocument();
+
+    await user.selectOptions(
+      screen.getByLabelText("Choose atlas path relationship constraint"),
+      "analogical",
+    );
+    await user.selectOptions(screen.getByLabelText("Select node to trace path to"), "node-3");
+    expect(screen.getByText(/Route hops were limited to analogical relationships\./i)).toBeInTheDocument();
 
     await user.type(screen.getByLabelText("Search target nodes from atlas"), "prot");
     await user.selectOptions(screen.getByLabelText("Select target node from atlas"), "node-4");
