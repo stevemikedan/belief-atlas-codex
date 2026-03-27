@@ -484,6 +484,42 @@ export type AtlasSummary = {
     signal: string;
     provenance: string;
   }[];
+  graph: {
+    totals: {
+      systems: number;
+      nodes: number;
+      edges: number;
+      crossSystemEdges: number;
+    };
+    systems: {
+      id: string;
+      slug: string;
+      name: string;
+      nodeCount: number;
+      color: string;
+    }[];
+    nodes: {
+      id: string;
+      slug: string;
+      label: string;
+      systemId: string;
+      systemSlug: string;
+      systemName: string;
+      nodeType: string;
+      truthState: TruthState | "unresolved";
+      summary: string | null;
+      degree: number;
+      x: number;
+      y: number;
+    }[];
+    edges: {
+      id: string;
+      sourceId: string;
+      targetId: string;
+      relationship: string;
+      crossSystem: boolean;
+    }[];
+  };
 };
 
 export type ModerationReport = {

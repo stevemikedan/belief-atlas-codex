@@ -173,6 +173,32 @@ export const nodes: NodeRecord[] = [
     ]
   },
   {
+    id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    slug: "ritual-memory",
+    title: "Ritual memory",
+    summary: "The archive of repeated forms that stabilizes interpretive identity.",
+    body: "A practice-level node describing how repeated ritual forms preserve memory without always becoming formal doctrine.",
+    nodeType: "practice",
+    truthState: "interpretive",
+    status: "published",
+    system: {
+      id: "11111111-1111-4111-8111-111111111111",
+      slug: "alt-theism",
+      name: "Alt-Theism"
+    },
+    revisions: [
+      {
+        id: "rev-node-ritual-memory",
+        editorDisplayName: "Anika",
+        changeSummary: "Seeded ritual memory practice",
+        createdAt: "2026-03-26",
+      },
+    ],
+    links: [
+      { id: "link-4", title: "Recursive selfhood", type: "concept", relationship: "supports" }
+    ]
+  },
+  {
     id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
     slug: "reciprocity",
     title: "Reciprocity",
@@ -196,6 +222,32 @@ export const nodes: NodeRecord[] = [
     ],
     links: [
       { id: "link-3", title: "Protected dissent", type: "claim", relationship: "depends_on" }
+    ]
+  },
+  {
+    id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+    slug: "protected-dissent",
+    title: "Protected dissent",
+    summary: "Institutions need protected channels for principled disagreement.",
+    body: "A claim that legitimate plural institutions must preserve dissent channels even when consensus is politically costly.",
+    nodeType: "claim",
+    truthState: "contested",
+    status: "published",
+    system: {
+      id: "22222222-2222-4222-8222-222222222222",
+      slug: "civic-pluralism",
+      name: "Civic Pluralism"
+    },
+    revisions: [
+      {
+        id: "rev-node-protected-dissent",
+        editorDisplayName: "Mira",
+        changeSummary: "Seeded protected dissent claim",
+        createdAt: "2026-03-26",
+      },
+    ],
+    links: [
+      { id: "link-5", title: "Reciprocity", type: "principle", relationship: "depends_on" }
     ]
   }
 ];
@@ -247,5 +299,110 @@ export const atlas: AtlasSummaryRecord = {
       signal: "Research and discussion activity concentrate around comparative political systems.",
       provenance: "discussion_activity"
     }
-  ]
+  ],
+  graph: {
+    totals: {
+      systems: 2,
+      nodes: 4,
+      edges: 3,
+      crossSystemEdges: 1,
+    },
+    systems: [
+      {
+        id: "11111111-1111-4111-8111-111111111111",
+        slug: "alt-theism",
+        name: "Alt-Theism",
+        nodeCount: 2,
+        color: "#d98324",
+      },
+      {
+        id: "22222222-2222-4222-8222-222222222222",
+        slug: "civic-pluralism",
+        name: "Civic Pluralism",
+        nodeCount: 2,
+        color: "#2f7f6d",
+      },
+    ],
+    nodes: [
+      {
+        id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        slug: "recursive-selfhood",
+        label: "Recursive selfhood",
+        systemId: "11111111-1111-4111-8111-111111111111",
+        systemSlug: "alt-theism",
+        systemName: "Alt-Theism",
+        nodeType: "concept",
+        truthState: "canonical",
+        summary: "The self as both observer and participant in belief formation.",
+        degree: 2,
+        x: 20,
+        y: 22,
+      },
+      {
+        id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        slug: "ritual-memory",
+        label: "Ritual memory",
+        systemId: "11111111-1111-4111-8111-111111111111",
+        systemSlug: "alt-theism",
+        systemName: "Alt-Theism",
+        nodeType: "practice",
+        truthState: "interpretive",
+        summary: "The archive of repeated forms that stabilizes interpretive identity.",
+        degree: 1,
+        x: 34,
+        y: 70,
+      },
+      {
+        id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+        slug: "reciprocity",
+        label: "Reciprocity",
+        systemId: "22222222-2222-4222-8222-222222222222",
+        systemSlug: "civic-pluralism",
+        systemName: "Civic Pluralism",
+        nodeType: "principle",
+        truthState: "canonical",
+        summary: "Mutual obligation as a constraint on legitimate power.",
+        degree: 2,
+        x: 68,
+        y: 30,
+      },
+      {
+        id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+        slug: "protected-dissent",
+        label: "Protected dissent",
+        systemId: "22222222-2222-4222-8222-222222222222",
+        systemSlug: "civic-pluralism",
+        systemName: "Civic Pluralism",
+        nodeType: "claim",
+        truthState: "contested",
+        summary: "Institutions need protected channels for principled disagreement.",
+        degree: 1,
+        x: 82,
+        y: 68,
+      },
+    ],
+    edges: [
+      {
+        id: "link-1",
+        sourceId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        targetId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        relationship: "supports",
+        crossSystem: false,
+      },
+      {
+        id: "link-2",
+        sourceId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        targetId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+        relationship: "analogous_to",
+        crossSystem: true,
+      },
+      {
+        id: "link-3",
+        sourceId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+        targetId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+        relationship: "depends_on",
+        crossSystem: false,
+      },
+    ],
+  },
 };

@@ -265,6 +265,155 @@ h2 {
   gap: 1rem;
 }
 
+.atlas-toolbar {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.atlas-system-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.system-pill,
+.atlas-node-chip {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid rgba(29, 36, 48, 0.12);
+  border-radius: 16px;
+  background: rgba(255, 252, 246, 0.95);
+  color: inherit;
+}
+
+.system-pill {
+  cursor: pointer;
+}
+
+.system-pill.active,
+.atlas-node-chip.active {
+  border-color: rgba(29, 36, 48, 0.35);
+  box-shadow: inset 0 0 0 1px rgba(29, 36, 48, 0.15);
+}
+
+.system-pill small,
+.atlas-node-chip span {
+  color: rgba(29, 36, 48, 0.72);
+}
+
+.system-pill-swatch {
+  width: 0.85rem;
+  height: 0.85rem;
+  border-radius: 999px;
+  flex: 0 0 auto;
+}
+
+.atlas-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(280px, 1fr);
+  gap: 1rem;
+}
+
+.atlas-graph-shell,
+.atlas-inspector {
+  min-height: 100%;
+}
+
+.atlas-graph-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: flex-start;
+}
+
+.atlas-graph-header h2,
+.atlas-inspector h2,
+.atlas-inspector h3 {
+  margin: 0;
+}
+
+.atlas-graph {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+}
+
+.atlas-graph-bg {
+  fill: rgba(247, 241, 231, 0.95);
+  stroke: rgba(29, 36, 48, 0.1);
+}
+
+.atlas-graph-label,
+.atlas-node-text {
+  fill: #25303b;
+  font-size: 2.2px;
+}
+
+.atlas-edge {
+  stroke: rgba(60, 79, 99, 0.22);
+  stroke-width: 0.7;
+}
+
+.atlas-edge.active {
+  stroke: rgba(60, 79, 99, 0.6);
+}
+
+.atlas-edge.cross-system {
+  stroke-dasharray: 2 2;
+}
+
+.atlas-node {
+  cursor: pointer;
+}
+
+.atlas-node-dot {
+  fill: #5d7285;
+  stroke: rgba(29, 36, 48, 0.5);
+  stroke-width: 0.6;
+}
+
+.atlas-node.active .atlas-node-dot {
+  stroke: #0b0f14;
+  stroke-width: 1;
+}
+
+.atlas-node-dot.canonical {
+  fill: #d98324;
+}
+
+.atlas-node-dot.interpretive {
+  fill: #8e5bd9;
+}
+
+.atlas-node-dot.contested {
+  fill: #c74b38;
+}
+
+.atlas-node-dot.comparative {
+  fill: #2f7f6d;
+}
+
+.atlas-node-dot.speculative,
+.atlas-node-dot.deprecated,
+.atlas-node-dot.unresolved {
+  fill: #738496;
+}
+
+.atlas-node-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.atlas-node-chip {
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  cursor: pointer;
+}
+
 .subnav {
   display: flex;
   flex-wrap: wrap;
@@ -343,10 +492,16 @@ h2 {
   .hero,
   .two-column,
   .content-grid,
+  .atlas-layout,
   .dashboard-grid,
   .form-grid,
   .card-grid,
   .card-grid.two-up {
+    grid-template-columns: 1fr;
+  }
+
+  .atlas-toolbar,
+  .atlas-node-list {
     grid-template-columns: 1fr;
   }
 

@@ -18,6 +18,7 @@ import {
 } from "../db/schema";
 import { atlas, communities, nodes, pages, systems } from "./data";
 import type {
+  AtlasSummaryRecord,
   CreateLinkInput,
   CreateCommentInput,
   CreateForkSystemInput,
@@ -656,7 +657,10 @@ function createMockContentService(): ContentService {
       };
     },
     async getAtlasSummary() {
-      return atlas;
+      return {
+        highlights: atlas.highlights,
+        graph: buildAtlasGraphFromNodeRecords(nodes),
+      };
     },
   };
 }
@@ -1831,7 +1835,72 @@ function createDatabaseContentService(): ContentService {
       };
     },
     async getAtlasSummary() {
-      return atlas;
+      const [systemRows, nodeRows, linkRows] = await Promise.all([
+        db
+          .select({
+            id: systemsTable.id,
+            slug: systemsTable.slug,
+            name: systemsTable.name,
+          })
+          .from(systemsTable)
+          .orderBy(systemsTable.name),
+        db
+          .select({
+            id: nodesTable.id,
+            slug: nodesTable.slug,
+            title: nodesTable.title,
+            summary: nodesTable.summary,
+            nodeType: nodesTable.nodeType,
+            truthState: nodesTable.truthState,
+            systemId: nodesTable.systemId,
+            systemSlug: systemsTable.slug,
+            systemName: systemsTable.name,
+          })
+          .from(nodesTable)
+          .innerJoin(systemsTable, eq(systemsTable.id, nodesTable.systemId))
+          .orderBy(systemsTable.name, nodesTable.title),
+        db
+          .select({
+            id: linksTable.id,
+            sourceId: linksTable.sourceEntityId,
+            targetId: linksTable.targetEntityId,
+            relationship: linksTable.linkType,
+          })
+          .from(linksTable)
+          .orderBy(linksTable.createdAt),
+      ]);
+
+      const systemIdByNodeId = new Map(nodeRows.map((row) => [row.id, row.systemId]));
+
+      const graph = buildAtlasGraph({
+        systems: systemRows.map((row, index) => ({
+          ...row,
+          color: colorForIndex(index),
+        })),
+        nodes: nodeRows.map((row) => ({
+          id: row.id,
+          slug: row.slug,
+          label: row.title,
+          systemId: row.systemId,
+          systemSlug: row.systemSlug,
+          systemName: row.systemName,
+          nodeType: row.nodeType,
+          truthState: row.truthState,
+          summary: row.summary,
+        })),
+        edges: linkRows.map((row) => ({
+          id: row.id,
+          sourceId: row.sourceId,
+          targetId: row.targetId,
+          relationship: row.relationship,
+          crossSystem: systemIdByNodeId.get(row.sourceId) !== systemIdByNodeId.get(row.targetId),
+        })),
+      });
+
+      return {
+        highlights: atlas.highlights,
+        graph,
+      };
     },
   };
 }
@@ -1906,6 +1975,152 @@ function normalizeTruthState(value: string): NodeRecord["truthState"] {
     default:
       return "interpretive";
   }
+}
+
+function buildAtlasGraphFromNodeRecords(records: NodeRecord[]): AtlasSummaryRecord["graph"] {
+  const systemsById = new Map(
+    systems.map((system, index) => [
+      system.id,
+      {
+        id: system.id,
+        slug: system.slug,
+        name: system.name,
+        color: colorForIndex(index),
+      },
+    ]),
+  );
+
+  const titleToNode = new Map(records.map((node) => [node.title, node]));
+  const edgeMap = new Map<
+    string,
+    {
+      id: string;
+      sourceId: string;
+      targetId: string;
+      relationship: string;
+      crossSystem: boolean;
+    }
+  >();
+
+  for (const node of records) {
+    for (const link of node.links) {
+      const target = titleToNode.get(link.title);
+      if (!target) {
+        continue;
+      }
+
+      const pairKey = [node.id, target.id].sort().join(":");
+      if (edgeMap.has(pairKey)) {
+        continue;
+      }
+
+      edgeMap.set(pairKey, {
+        id: link.id,
+        sourceId: node.id,
+        targetId: target.id,
+        relationship: link.relationship,
+        crossSystem: node.system.id !== target.system.id,
+      });
+    }
+  }
+
+  return buildAtlasGraph({
+    systems: Array.from(systemsById.values()),
+    nodes: records.map((node) => ({
+      id: node.id,
+      slug: node.slug,
+      label: node.title,
+      systemId: node.system.id,
+      systemSlug: node.system.slug,
+      systemName: node.system.name,
+      nodeType: node.nodeType,
+      truthState: node.truthState,
+      summary: node.summary,
+    })),
+    edges: Array.from(edgeMap.values()),
+  });
+}
+
+function buildAtlasGraph(input: {
+  systems: { id: string; slug: string; name: string; color: string }[];
+  nodes: {
+    id: string;
+    slug: string;
+    label: string;
+    systemId: string;
+    systemSlug: string;
+    systemName: string;
+    nodeType: string;
+    truthState: string;
+    summary: string | null;
+  }[];
+  edges: {
+    id: string;
+    sourceId: string;
+    targetId: string;
+    relationship: string;
+    crossSystem: boolean;
+  }[];
+}): AtlasSummaryRecord["graph"] {
+  const systemsById = new Map(input.systems.map((system) => [system.id, system]));
+  const nodeCountBySystem = new Map<string, number>();
+  const degreeByNode = new Map<string, number>();
+
+  for (const node of input.nodes) {
+    nodeCountBySystem.set(node.systemId, (nodeCountBySystem.get(node.systemId) ?? 0) + 1);
+    degreeByNode.set(node.id, 0);
+  }
+
+  for (const edge of input.edges) {
+    degreeByNode.set(edge.sourceId, (degreeByNode.get(edge.sourceId) ?? 0) + 1);
+    degreeByNode.set(edge.targetId, (degreeByNode.get(edge.targetId) ?? 0) + 1);
+  }
+
+  const systemOrder = input.systems.map((system) => system.id);
+  const grouped = new Map<string, typeof input.nodes>();
+
+  for (const node of input.nodes) {
+    const current = grouped.get(node.systemId) ?? [];
+    current.push(node);
+    grouped.set(node.systemId, current);
+  }
+
+  const positionedNodes = input.nodes.map((node) => {
+    const group = grouped.get(node.systemId) ?? [];
+    const systemIndex = Math.max(systemOrder.indexOf(node.systemId), 0);
+    const nodeIndex = Math.max(
+      group.findIndex((item) => item.id === node.id),
+      0,
+    );
+    const yStep = 72 / Math.max(group.length, 1);
+
+    return {
+      ...node,
+      degree: degreeByNode.get(node.id) ?? 0,
+      x: Math.round(18 + systemIndex * (systemOrder.length > 1 ? 64 / (systemOrder.length - 1) : 0)),
+      y: Math.round(14 + yStep / 2 + nodeIndex * yStep),
+    };
+  });
+
+  return {
+    totals: {
+      systems: input.systems.length,
+      nodes: input.nodes.length,
+      edges: input.edges.length,
+      crossSystemEdges: input.edges.filter((edge) => edge.crossSystem).length,
+    },
+    systems: input.systems.map((system) => ({
+      ...system,
+      nodeCount: nodeCountBySystem.get(system.id) ?? 0,
+    })),
+    nodes: positionedNodes,
+    edges: input.edges,
+  };
+}
+
+function colorForIndex(index: number) {
+  const palette = ["#d98324", "#2f7f6d", "#8e5bd9", "#b8483a", "#3e6bd1"];
+  return palette[index % palette.length];
 }
 
 function resolveMockEditorName(actorUserId: string) {

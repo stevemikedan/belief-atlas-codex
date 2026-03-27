@@ -84,6 +84,15 @@ describe("Belief Atlas API", () => {
     expect(response.body.data.revisions.length).toBeGreaterThan(0);
   });
 
+  it("returns atlas graph data with nodes and edges", async () => {
+    const response = await request(createApp()).get("/api/v1/atlas");
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.graph.nodes.length).toBeGreaterThan(0);
+    expect(response.body.data.graph.edges.length).toBeGreaterThan(0);
+    expect(response.body.data.graph.totals.crossSystemEdges).toBeGreaterThanOrEqual(0);
+  });
+
   it("creates a system from a valid payload", async () => {
     const app = createApp();
     const registerResponse = await request(app).post("/api/v1/auth/register").send({
@@ -194,8 +203,8 @@ describe("Belief Atlas API", () => {
       .set("x-session-token", registerResponse.body.data.token)
       .send({
         nodeType: "concept",
-        title: "Ritual Memory",
-        slug: "ritual-memory",
+        title: "Ritual Memory Draft",
+        slug: "ritual-memory-draft",
         summary: "A concise definition",
         body: "This is a sufficiently long node body for the ritual memory test concept.",
         truthState: "canonical",
@@ -203,7 +212,7 @@ describe("Belief Atlas API", () => {
       });
 
     expect(response.status).toBe(201);
-    expect(response.body.data.node.slug).toBe("ritual-memory");
+    expect(response.body.data.node.slug).toBe("ritual-memory-draft");
   });
 
   it("updates a page and appends a revision", async () => {
