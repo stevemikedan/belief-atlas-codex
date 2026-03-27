@@ -1,3 +1,4 @@
+import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ErrorState, LoadingState } from "../components/QueryStates";
 import { TruthStateBadge } from "../components/TruthStateBadge";
@@ -25,13 +26,43 @@ const sectionPaths: Record<string, string> = {
   community: "/community",
 };
 
+const conceptTypes = new Set([
+  "concept",
+  "principle",
+  "practice",
+  "entity",
+  "text",
+  "value",
+  "event",
+  "person",
+  "place",
+  "interpretation",
+]);
+const claimTypes = new Set(["claim", "question", "objection"]);
+
 export function SystemDetailPage({ section }: { section: keyof typeof labels }) {
   const { systemSlug = "" } = useParams();
   const system = useSystem(systemSlug);
   const me = useMe();
   const followSystem = useFollowSystem();
   const unfollowSystem = useUnfollowSystem();
+  const [truthFilter, setTruthFilter] = useState("all");
   const data = system.data;
+
+  const nodeList = useMemo(() => {
+    if (!data) {
+      return [];
+    }
+
+    const base =
+      section === "concepts"
+        ? data.nodeIndex.filter((node) => conceptTypes.has(node.nodeType))
+        : section === "claims"
+          ? data.nodeIndex.filter((node) => claimTypes.has(node.nodeType))
+          : [];
+
+    return base.filter((node) => truthFilter === "all" || node.truthState === truthFilter);
+  }, [data, section, truthFilter]);
 
   if (system.isLoading) {
     return (
@@ -83,6 +114,9 @@ export function SystemDetailPage({ section }: { section: keyof typeof labels }) 
             <Link to={`/systems/${data.slug}/fork`} className="button button-secondary">
               Fork system
             </Link>
+            <Link to={`/atlas?system=${data.slug}`} className="button button-secondary">
+              Open atlas
+            </Link>
           </div>
         ) : null}
         <div className="stats-row">
@@ -109,7 +143,51 @@ export function SystemDetailPage({ section }: { section: keyof typeof labels }) 
         <div className="panel stack">
           <span className="eyebrow">{labels[section]}</span>
           <h2>{section === "overview" ? "System orientation" : `${labels[section]} surface`}</h2>
-          <p>{sectionCopy(section, data)}</p>
+          {section === "concepts" || section === "claims" ? (
+            <>
+              <p>{sectionCopy(section, data)}</p>
+              <div className="relationship-filters">
+                <label className="field">
+                  <span>Truth state</span>
+                  <select
+                    aria-label={`Filter ${section} by truth state`}
+                    value={truthFilter}
+                    onChange={(event) => setTruthFilter(event.target.value)}
+                  >
+                    <option value="all">All truth states</option>
+                    <option value="canonical">canonical</option>
+                    <option value="interpretive">interpretive</option>
+                    <option value="contested">contested</option>
+                    <option value="comparative">comparative</option>
+                  </select>
+                </label>
+              </div>
+              {nodeList.length ? (
+                nodeList.map((node) => (
+                  <div key={node.id} className="relationship-card">
+                    <div className="card-header">
+                      <strong>{node.title}</strong>
+                      <TruthStateBadge truthState={node.truthState} />
+                    </div>
+                    <p className="muted">{node.nodeType}</p>
+                    {node.summary ? <p>{node.summary}</p> : null}
+                    <div className="hero-actions">
+                      <Link className="button button-secondary" to={`/nodes/${node.id}`}>
+                        Open node
+                      </Link>
+                      <Link className="button button-secondary" to={`/atlas?system=${data.slug}&node=${node.id}`}>
+                        Focus in atlas
+                      </Link>
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <p>No nodes match the current filter for this section.</p>
+              )}
+            </>
+          ) : (
+            <p>{sectionCopy(section, data)}</p>
+          )}
         </div>
 
         <aside className="rail stack">
@@ -150,22 +228,31 @@ export function SystemDetailPage({ section }: { section: keyof typeof labels }) 
   );
 }
 
-function sectionCopy(section: string, data: { originStory: string; governanceModel: string; debates: { title: string }[]; atlasSnapshot: { label: string; value: string }[]; community: { title: string; postCount: number } }) {
+function sectionCopy(
+  section: string,
+  data: {
+    originStory: string;
+    governanceModel: string;
+    debates: { title: string }[];
+    atlasSnapshot: { label: string; value: string }[];
+    community: { title: string; postCount: number };
+  },
+) {
   switch (section) {
     case "canon":
-      return "Canonical pages and editorial summaries will live here with revision history, publication state, and truth-state visible at every level.";
+      return "Canonical pages and editorial summaries live here with revision history and truth-state visible at every level.";
     case "concepts":
-      return "Concept browsing will cluster nodes by type and relationship, starting with legible lists before introducing graph-heavy views.";
+      return "Concepts and practices are now browseable directly from the system route, with quick jumps back into the atlas.";
     case "claims":
-      return "Claims will present contested, canonical, and comparative material side by side without collapsing their provenance.";
+      return "Claims, objections, and questions stay separated from broader concepts so contested assertions remain legible.";
     case "debates":
-      return `Current debates include ${data.debates.map((item) => item.title).join(", ")}. This section will connect interpretive claims to community discourse.`;
+      return `Current debates include ${data.debates.map((item) => item.title).join(", ")}. This section connects interpretive claims to community discourse.`;
     case "history":
       return data.originStory;
     case "atlas":
       return `Atlas signals are currently summarized as ${data.atlasSnapshot.map((item) => `${item.label}: ${item.value}`).join("; ")}.`;
     case "community":
-      return `${data.community.title} currently has ${data.community.postCount} seeded posts. This area will separate discussion from canon while keeping them connected.`;
+      return `${data.community.title} currently has ${data.community.postCount} seeded posts. This area separates discussion from canon while keeping them connected.`;
     default:
       return `Governance model: ${data.governanceModel}. This overview is the primary entry point into the worldview.`;
   }

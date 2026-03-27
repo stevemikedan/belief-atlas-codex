@@ -36,6 +36,22 @@ export const systems: SystemDetailRecord[] = [
       { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", title: "Recursive selfhood", nodeType: "concept", truthState: "canonical" },
       { id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", title: "Ritual memory", nodeType: "practice", truthState: "interpretive" }
     ],
+    nodeIndex: [
+      {
+        id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        title: "Recursive selfhood",
+        nodeType: "concept",
+        truthState: "canonical",
+        summary: "The self as both observer and participant in belief formation.",
+      },
+      {
+        id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        title: "Ritual memory",
+        nodeType: "practice",
+        truthState: "interpretive",
+        summary: "The archive of repeated forms that stabilizes interpretive identity.",
+      },
+    ],
     debates: [
       { id: "debate-1", title: "Does ritual create truth or reveal it?", summary: "Core debate on whether ritual has generative or descriptive authority." }
     ],
@@ -78,6 +94,22 @@ export const systems: SystemDetailRecord[] = [
     featuredNodes: [
       { id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", title: "Reciprocity", nodeType: "principle", truthState: "canonical" },
       { id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", title: "Protected dissent", nodeType: "claim", truthState: "contested" }
+    ],
+    nodeIndex: [
+      {
+        id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+        title: "Reciprocity",
+        nodeType: "principle",
+        truthState: "canonical",
+        summary: "Mutual obligation as a constraint on legitimate power.",
+      },
+      {
+        id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+        title: "Protected dissent",
+        nodeType: "claim",
+        truthState: "contested",
+        summary: "Institutions need protected channels for principled disagreement.",
+      },
     ],
     debates: [
       { id: "debate-2", title: "Can pluralism defend itself without becoming coercive?", summary: "Debate on limits of tolerance and civic enforcement." }

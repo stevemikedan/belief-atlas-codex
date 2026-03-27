@@ -42,6 +42,13 @@ export type SystemDetailRecord = SystemSummaryRecord & {
     nodeType: string;
     truthState: TruthState;
   }[];
+  nodeIndex: {
+    id: string;
+    title: string;
+    nodeType: string;
+    truthState: TruthState;
+    summary: string | null;
+  }[];
   debates: {
     id: string;
     title: string;

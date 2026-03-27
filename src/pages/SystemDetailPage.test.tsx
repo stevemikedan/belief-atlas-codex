@@ -58,6 +58,29 @@ describe("SystemDetailPage", () => {
               },
               featuredPages: [],
               featuredNodes: [],
+              nodeIndex: [
+                {
+                  id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                  title: "Recursive selfhood",
+                  nodeType: "concept",
+                  truthState: "canonical",
+                  summary: "The self as both observer and participant in belief formation.",
+                },
+                {
+                  id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+                  title: "Ritual memory",
+                  nodeType: "practice",
+                  truthState: "interpretive",
+                  summary: "The archive of repeated forms that stabilizes interpretive identity.",
+                },
+                {
+                  id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+                  title: "Open objection",
+                  nodeType: "objection",
+                  truthState: "contested",
+                  summary: "A contested objection used in tests.",
+                },
+              ],
               debates: [],
               branches: [],
               community: {
@@ -115,5 +138,114 @@ describe("SystemDetailPage", () => {
 
     expect(await screen.findByRole("button", { name: /following/i })).toBeInTheDocument();
     expect(screen.getByText("11")).toBeInTheDocument();
+  });
+
+  it("renders a filterable concepts surface for the system", async () => {
+    global.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+
+      if (url.endsWith("/api/v1/me")) {
+        return new Response(
+          JSON.stringify({
+            data: {
+              user: { id: "user-1", email: "user@example.com", platformRole: "user" },
+              profile: {
+                handle: "user",
+                displayName: "User",
+                bio: null,
+                allowGeoAffinity: false,
+                geoPrecision: "region",
+              },
+              memberships: [],
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+
+      if (url.endsWith("/api/v1/systems/alt-theism") && !init?.method) {
+        return new Response(
+          JSON.stringify({
+            data: {
+              id: "11111111-1111-4111-8111-111111111111",
+              slug: "alt-theism",
+              name: "Alt-Theism",
+              subtitle: "A recursive spiritual framework",
+              description: "Builds a layered worldview from self-reflection, ritual, and comparative metaphysics.",
+              systemType: "hybrid",
+              status: "active",
+              visibility: "public",
+              truthState: "canonical",
+              canonicalSummary: "Alt-Theism treats belief as a layered atlas.",
+              originStory: "Alt-Theism emerged from attempts to reconcile ritual continuity with modern recursive meaning.",
+              governanceModel: "founder-stewarded",
+              viewerFollowing: false,
+              featuredNodeTitles: ["Recursive selfhood"],
+              stats: {
+                pages: 12,
+                nodes: 47,
+                communities: 2,
+                followers: 10,
+              },
+              featuredPages: [],
+              featuredNodes: [],
+              nodeIndex: [
+                {
+                  id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                  title: "Recursive selfhood",
+                  nodeType: "concept",
+                  truthState: "canonical",
+                  summary: "The self as both observer and participant in belief formation.",
+                },
+                {
+                  id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+                  title: "Ritual memory",
+                  nodeType: "practice",
+                  truthState: "interpretive",
+                  summary: "The archive of repeated forms that stabilizes interpretive identity.",
+                },
+                {
+                  id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+                  title: "Open objection",
+                  nodeType: "objection",
+                  truthState: "contested",
+                  summary: "A contested objection used in tests.",
+                },
+              ],
+              debates: [],
+              branches: [],
+              community: {
+                slug: "alt-theism-forum",
+                title: "Alt-Theism Forum",
+                postCount: 28,
+              },
+              atlasSnapshot: [],
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+
+      throw new Error(`Unhandled fetch in test: ${url}`);
+    }) as typeof fetch;
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={["/systems/alt-theism/concepts"]}>
+          <Routes>
+            <Route path="/systems/:systemSlug/concepts" element={<SystemDetailPage section="concepts" />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByRole("heading", { name: /concepts surface/i })).toBeInTheDocument();
+    expect(screen.getByText("Recursive selfhood")).toBeInTheDocument();
+    expect(screen.getByText("Ritual memory")).toBeInTheDocument();
+    expect(screen.queryByText("Open objection")).not.toBeInTheDocument();
   });
 });

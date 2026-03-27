@@ -100,6 +100,7 @@ function createMockContentService(): ContentService {
         },
         featuredPages: [],
         featuredNodes: [],
+        nodeIndex: [],
         debates: [],
         branches: [],
         viewerFollowing: false,
@@ -158,6 +159,7 @@ function createMockContentService(): ContentService {
         },
         featuredPages: [],
         featuredNodes: [],
+        nodeIndex: [],
         debates: [],
         branches: [],
         viewerFollowing: false,
@@ -326,6 +328,13 @@ function createMockContentService(): ContentService {
       });
       system.featuredNodes = system.featuredNodes.slice(0, 3);
       system.featuredNodeTitles = system.featuredNodes.map((item) => item.title);
+      system.nodeIndex.unshift({
+        id,
+        title: input.title,
+        nodeType: input.nodeType,
+        truthState: normalizeTruthState(input.truthState),
+        summary: input.summary,
+      });
 
       return {
         node: {
@@ -1270,7 +1279,7 @@ function createDatabaseContentService(): ContentService {
         return null;
       }
 
-      const [featuredPages, featuredNodes, community, pageCount, nodeCount, followerCount, viewerFollow, branchRows] =
+      const [featuredPages, featuredNodes, nodeIndex, community, pageCount, nodeCount, followerCount, viewerFollow, branchRows] =
         await Promise.all([
           db
             .select({
@@ -1294,6 +1303,17 @@ function createDatabaseContentService(): ContentService {
             .where(eq(nodesTable.systemId, system.id))
             .orderBy(desc(nodesTable.createdAt))
             .limit(3),
+          db
+            .select({
+              id: nodesTable.id,
+              title: nodesTable.title,
+              nodeType: nodesTable.nodeType,
+              truthState: nodesTable.truthState,
+              summary: nodesTable.summary,
+            })
+            .from(nodesTable)
+            .where(eq(nodesTable.systemId, system.id))
+            .orderBy(nodesTable.title),
           db.query.communities.findFirst({
             where: and(
               eq(communitiesTable.scopeType, "system"),
@@ -1380,6 +1400,13 @@ function createDatabaseContentService(): ContentService {
           title: item.title,
           nodeType: item.nodeType,
           truthState: normalizeTruthState(item.truthState),
+        })),
+        nodeIndex: nodeIndex.map((item) => ({
+          id: item.id,
+          title: item.title,
+          nodeType: item.nodeType,
+          truthState: normalizeTruthState(item.truthState),
+          summary: item.summary,
         })),
         debates: [],
         branches: branchRows.map((item) => ({
