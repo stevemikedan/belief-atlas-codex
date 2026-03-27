@@ -47,7 +47,28 @@ export function SystemDetailPage({ section }: { section: keyof typeof labels }) 
   const followSystem = useFollowSystem();
   const unfollowSystem = useUnfollowSystem();
   const [truthFilter, setTruthFilter] = useState("all");
+  const [pageTypeFilter, setPageTypeFilter] = useState("all");
   const data = system.data;
+
+  const canonPageTypes = useMemo(() => {
+    if (!data) {
+      return [];
+    }
+
+    return Array.from(new Set(data.pageIndex.map((page) => page.pageType))).sort();
+  }, [data]);
+
+  const pageList = useMemo(() => {
+    if (!data) {
+      return [];
+    }
+
+    return data.pageIndex.filter((page) => {
+      const matchesTruth = truthFilter === "all" || page.truthState === truthFilter;
+      const matchesPageType = pageTypeFilter === "all" || page.pageType === pageTypeFilter;
+      return matchesTruth && matchesPageType;
+    });
+  }, [data, pageTypeFilter, truthFilter]);
 
   const nodeList = useMemo(() => {
     if (!data) {
@@ -143,7 +164,65 @@ export function SystemDetailPage({ section }: { section: keyof typeof labels }) 
         <div className="panel stack">
           <span className="eyebrow">{labels[section]}</span>
           <h2>{section === "overview" ? "System orientation" : `${labels[section]} surface`}</h2>
-          {section === "concepts" || section === "claims" ? (
+          {section === "canon" ? (
+            <>
+              <p>
+                Canonical pages are now browseable directly from the system route, with
+                editorial status and truth-state visible before you open a page.
+              </p>
+              <div className="relationship-filters">
+                <label className="field">
+                  <span>Page type</span>
+                  <select
+                    aria-label="Filter canon by page type"
+                    value={pageTypeFilter}
+                    onChange={(event) => setPageTypeFilter(event.target.value)}
+                  >
+                    <option value="all">All page types</option>
+                    {canonPageTypes.map((pageType) => (
+                      <option key={pageType} value={pageType}>
+                        {pageType}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="field">
+                  <span>Truth state</span>
+                  <select
+                    aria-label="Filter canon by truth state"
+                    value={truthFilter}
+                    onChange={(event) => setTruthFilter(event.target.value)}
+                  >
+                    <option value="all">All truth states</option>
+                    <option value="canonical">canonical</option>
+                    <option value="interpretive">interpretive</option>
+                    <option value="contested">contested</option>
+                    <option value="comparative">comparative</option>
+                  </select>
+                </label>
+              </div>
+              {pageList.length ? (
+                pageList.map((page) => (
+                  <div key={page.id} className="relationship-card">
+                    <div className="card-header">
+                      <strong>{page.title}</strong>
+                      <TruthStateBadge truthState={page.truthState} />
+                    </div>
+                    <p className="muted">
+                      {page.pageType} · {page.status} · Updated {page.updatedAt}
+                    </p>
+                    <div className="hero-actions">
+                      <Link className="button button-secondary" to={`/pages/${page.slug}`}>
+                        Open page
+                      </Link>
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <p>No pages match the current canon filters.</p>
+              )}
+            </>
+          ) : section === "concepts" || section === "claims" ? (
             <>
               <p>{sectionCopy(section, data)}</p>
               <div className="relationship-filters">

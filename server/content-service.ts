@@ -99,6 +99,7 @@ function createMockContentService(): ContentService {
           followers: 0,
         },
         featuredPages: [],
+        pageIndex: [],
         featuredNodes: [],
         nodeIndex: [],
         debates: [],
@@ -158,6 +159,7 @@ function createMockContentService(): ContentService {
           followers: 0,
         },
         featuredPages: [],
+        pageIndex: [],
         featuredNodes: [],
         nodeIndex: [],
         debates: [],
@@ -239,6 +241,15 @@ function createMockContentService(): ContentService {
         truthState: normalizeTruthState(input.truthState),
       });
       system.featuredPages = system.featuredPages.slice(0, 3);
+      system.pageIndex.unshift({
+        id,
+        slug: input.slug,
+        title: input.title,
+        pageType: input.pageType,
+        truthState: normalizeTruthState(input.truthState),
+        status: input.status,
+        updatedAt: today,
+      });
 
       return {
         page: {
@@ -267,6 +278,16 @@ function createMockContentService(): ContentService {
         changeSummary: input.changeSummary,
         createdAt: today,
       });
+
+      const system = systems.find((item) => item.id === page.system.id);
+      const pageIndexEntry = system?.pageIndex.find((item) => item.id === page.id);
+      if (pageIndexEntry) {
+        pageIndexEntry.title = input.title;
+        pageIndexEntry.pageType = page.pageType;
+        pageIndexEntry.truthState = page.truthState;
+        pageIndexEntry.status = input.status;
+        pageIndexEntry.updatedAt = today;
+      }
 
       return {
         page: {
@@ -1279,7 +1300,7 @@ function createDatabaseContentService(): ContentService {
         return null;
       }
 
-      const [featuredPages, featuredNodes, nodeIndex, community, pageCount, nodeCount, followerCount, viewerFollow, branchRows] =
+      const [featuredPages, pageIndex, featuredNodes, nodeIndex, community, pageCount, nodeCount, followerCount, viewerFollow, branchRows] =
         await Promise.all([
           db
             .select({
@@ -1292,6 +1313,19 @@ function createDatabaseContentService(): ContentService {
             .where(eq(pagesTable.systemId, system.id))
             .orderBy(desc(pagesTable.createdAt))
             .limit(3),
+          db
+            .select({
+              id: pagesTable.id,
+              slug: pagesTable.slug,
+              title: pagesTable.title,
+              pageType: pagesTable.pageType,
+              truthState: pagesTable.truthState,
+              status: pagesTable.status,
+              updatedAt: pagesTable.updatedAt,
+            })
+            .from(pagesTable)
+            .where(eq(pagesTable.systemId, system.id))
+            .orderBy(pagesTable.title),
           db
             .select({
               id: nodesTable.id,
@@ -1394,6 +1428,15 @@ function createDatabaseContentService(): ContentService {
           title: item.title,
           pageType: item.pageType,
           truthState: normalizeTruthState(item.truthState),
+        })),
+        pageIndex: pageIndex.map((item) => ({
+          id: item.id,
+          slug: item.slug,
+          title: item.title,
+          pageType: item.pageType,
+          truthState: normalizeTruthState(item.truthState),
+          status: item.status,
+          updatedAt: item.updatedAt.toISOString().slice(0, 10),
         })),
         featuredNodes: featuredNodes.map((item) => ({
           id: item.id,

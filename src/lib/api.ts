@@ -342,6 +342,15 @@ export type SystemDetail = SystemSummary & {
     pageType: string;
     truthState: TruthState;
   }[];
+  pageIndex: {
+    id: string;
+    slug: string;
+    title: string;
+    pageType: string;
+    truthState: TruthState;
+    status: string;
+    updatedAt: string;
+  }[];
   featuredNodes: {
     id: string;
     title: string;

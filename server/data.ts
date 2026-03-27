@@ -32,6 +32,26 @@ export const systems: SystemDetailRecord[] = [
       { slug: "alt-theism-overview", title: "Overview", pageType: "overview", truthState: "canonical" },
       { slug: "alt-theism-doctrine", title: "Doctrine", pageType: "doctrine", truthState: "interpretive" }
     ],
+    pageIndex: [
+      {
+        id: "55555555-5555-4555-8555-555555555555",
+        slug: "alt-theism-overview",
+        title: "Alt-Theism Overview",
+        pageType: "overview",
+        truthState: "canonical",
+        status: "published",
+        updatedAt: "2026-03-26",
+      },
+      {
+        id: "77777777-7777-4777-8777-777777777777",
+        slug: "alt-theism-doctrine",
+        title: "Alt-Theism Doctrine",
+        pageType: "doctrine",
+        truthState: "interpretive",
+        status: "published",
+        updatedAt: "2026-03-26",
+      },
+    ],
     featuredNodes: [
       { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", title: "Recursive selfhood", nodeType: "concept", truthState: "canonical" },
       { id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", title: "Ritual memory", nodeType: "practice", truthState: "interpretive" }
@@ -90,6 +110,26 @@ export const systems: SystemDetailRecord[] = [
     featuredPages: [
       { slug: "civic-pluralism-overview", title: "Overview", pageType: "overview", truthState: "comparative" },
       { slug: "civic-pluralism-faq", title: "FAQ", pageType: "faq", truthState: "interpretive" }
+    ],
+    pageIndex: [
+      {
+        id: "66666666-6666-4666-8666-666666666666",
+        slug: "civic-pluralism-overview",
+        title: "Civic Pluralism Overview",
+        pageType: "overview",
+        truthState: "comparative",
+        status: "published",
+        updatedAt: "2026-03-26",
+      },
+      {
+        id: "88888888-8888-4888-8888-888888888888",
+        slug: "civic-pluralism-faq",
+        title: "Civic Pluralism FAQ",
+        pageType: "faq",
+        truthState: "interpretive",
+        status: "published",
+        updatedAt: "2026-03-26",
+      },
     ],
     featuredNodes: [
       { id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", title: "Reciprocity", nodeType: "principle", truthState: "canonical" },
@@ -170,6 +210,52 @@ export const pages: PageRecord[] = [
         id: "rev-page-2",
         editorDisplayName: "Belief Atlas Admin",
         changeSummary: "Seeded comparative overview",
+        createdAt: "2026-03-26",
+      },
+    ],
+  },
+  {
+    id: "77777777-7777-4777-8777-777777777777",
+    slug: "alt-theism-doctrine",
+    title: "Alt-Theism Doctrine",
+    body: "Alt-Theist doctrine frames ritual recursion as a means of stabilizing interpretive continuity without collapsing disagreement.",
+    pageType: "doctrine",
+    truthState: "interpretive",
+    status: "published",
+    updatedAt: "2026-03-26",
+    system: {
+      id: "11111111-1111-4111-8111-111111111111",
+      slug: "alt-theism",
+      name: "Alt-Theism"
+    },
+    revisions: [
+      {
+        id: "rev-page-3",
+        editorDisplayName: "Anika",
+        changeSummary: "Seeded doctrine page",
+        createdAt: "2026-03-26",
+      },
+    ],
+  },
+  {
+    id: "88888888-8888-4888-8888-888888888888",
+    slug: "civic-pluralism-faq",
+    title: "Civic Pluralism FAQ",
+    body: "A compact orientation to civic pluralism, institutional restraint, and how disagreement is treated inside the system.",
+    pageType: "faq",
+    truthState: "interpretive",
+    status: "published",
+    updatedAt: "2026-03-26",
+    system: {
+      id: "22222222-2222-4222-8222-222222222222",
+      slug: "civic-pluralism",
+      name: "Civic Pluralism"
+    },
+    revisions: [
+      {
+        id: "rev-page-4",
+        editorDisplayName: "Mira",
+        changeSummary: "Seeded FAQ page",
         createdAt: "2026-03-26",
       },
     ],
