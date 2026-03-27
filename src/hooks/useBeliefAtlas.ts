@@ -204,7 +204,11 @@ export const useCreateLink = () => {
   return useMutation({
     mutationFn: api.createLink,
     onSuccess: async (data) => {
-      await queryClient.invalidateQueries({ queryKey: ["node", data.link.sourceNodeId] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["node", data.link.sourceNodeId] }),
+        queryClient.invalidateQueries({ queryKey: ["atlas"] }),
+        queryClient.invalidateQueries({ queryKey: ["system"] }),
+      ]);
     },
   });
 };
@@ -215,7 +219,11 @@ export const useUpdateLink = () => {
   return useMutation({
     mutationFn: api.updateLink,
     onSuccess: async (data) => {
-      await queryClient.invalidateQueries({ queryKey: ["node", data.link.sourceNodeId] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["node", data.link.sourceNodeId] }),
+        queryClient.invalidateQueries({ queryKey: ["atlas"] }),
+        queryClient.invalidateQueries({ queryKey: ["system"] }),
+      ]);
     },
   });
 };
@@ -227,7 +235,11 @@ export const useDeleteLink = () => {
     mutationFn: ({ sourceNodeId, linkId }: { sourceNodeId: string; linkId: string }) =>
       api.deleteLink(sourceNodeId, linkId),
     onSuccess: async (data) => {
-      await queryClient.invalidateQueries({ queryKey: ["node", data.link.sourceNodeId] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["node", data.link.sourceNodeId] }),
+        queryClient.invalidateQueries({ queryKey: ["atlas"] }),
+        queryClient.invalidateQueries({ queryKey: ["system"] }),
+      ]);
     },
   });
 };

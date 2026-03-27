@@ -5,11 +5,128 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AtlasPage } from "./AtlasPage";
 
 describe("AtlasPage", () => {
-  it("filters atlas nodes and updates the selected inspector panel", async () => {
+  it("filters atlas nodes, updates the inspector panel, and authors a relationship from atlas", async () => {
     const user = userEvent.setup();
+    let graph = {
+      totals: {
+        systems: 2,
+        nodes: 4,
+        edges: 2,
+        crossSystemEdges: 1,
+      },
+      systems: [
+        {
+          id: "system-1",
+          slug: "alt-theism",
+          name: "Alt-Theism",
+          nodeCount: 2,
+          color: "#d98324",
+        },
+        {
+          id: "system-2",
+          slug: "civic-pluralism",
+          name: "Civic Pluralism",
+          nodeCount: 2,
+          color: "#2f7f6d",
+        },
+      ],
+      nodes: [
+        {
+          id: "node-1",
+          slug: "recursive-selfhood",
+          label: "Recursive selfhood",
+          systemId: "system-1",
+          systemSlug: "alt-theism",
+          systemName: "Alt-Theism",
+          nodeType: "concept",
+          truthState: "canonical",
+          summary: "A recursive account of the self.",
+          degree: 2,
+          x: 20,
+          y: 25,
+        },
+        {
+          id: "node-2",
+          slug: "ritual-memory",
+          label: "Ritual memory",
+          systemId: "system-1",
+          systemSlug: "alt-theism",
+          systemName: "Alt-Theism",
+          nodeType: "practice",
+          truthState: "interpretive",
+          summary: "Repeated forms that preserve memory.",
+          degree: 1,
+          x: 32,
+          y: 70,
+        },
+        {
+          id: "node-3",
+          slug: "reciprocity",
+          label: "Reciprocity",
+          systemId: "system-2",
+          systemSlug: "civic-pluralism",
+          systemName: "Civic Pluralism",
+          nodeType: "principle",
+          truthState: "canonical",
+          summary: "Mutual obligation limits power.",
+          degree: 1,
+          x: 72,
+          y: 32,
+        },
+        {
+          id: "node-4",
+          slug: "protected-dissent",
+          label: "Protected dissent",
+          systemId: "system-2",
+          systemSlug: "civic-pluralism",
+          systemName: "Civic Pluralism",
+          nodeType: "claim",
+          truthState: "canonical",
+          summary: "Institutions need protected channels for principled disagreement.",
+          degree: 0,
+          x: 82,
+          y: 68,
+        },
+      ],
+      edges: [
+        {
+          id: "edge-1",
+          sourceId: "node-1",
+          targetId: "node-2",
+          relationship: "supports",
+          crossSystem: false,
+        },
+        {
+          id: "edge-2",
+          sourceId: "node-1",
+          targetId: "node-3",
+          relationship: "analogous_to",
+          crossSystem: true,
+        },
+      ],
+    };
 
-    global.fetch = vi.fn(async (input: RequestInfo | URL) => {
+    global.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
+
+      if (url.endsWith("/api/v1/me")) {
+        return new Response(
+          JSON.stringify({
+            data: {
+              user: { id: "user-1", email: "user@example.com", platformRole: "user" },
+              profile: {
+                handle: "editor",
+                displayName: "Editor",
+                bio: null,
+                allowGeoAffinity: false,
+                geoPrecision: "region",
+              },
+              memberships: [],
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
 
       if (url.endsWith("/api/v1/atlas")) {
         return new Response(
@@ -22,89 +139,88 @@ describe("AtlasPage", () => {
                   provenance: "self_reported",
                 },
               ],
-              graph: {
-                totals: {
-                  systems: 2,
-                  nodes: 3,
-                  edges: 2,
-                  crossSystemEdges: 1,
-                },
-                systems: [
-                  {
-                    id: "system-1",
-                    slug: "alt-theism",
-                    name: "Alt-Theism",
-                    nodeCount: 2,
-                    color: "#d98324",
-                  },
-                  {
-                    id: "system-2",
-                    slug: "civic-pluralism",
-                    name: "Civic Pluralism",
-                    nodeCount: 1,
-                    color: "#2f7f6d",
-                  },
-                ],
-                nodes: [
-                  {
-                    id: "node-1",
-                    slug: "recursive-selfhood",
-                    label: "Recursive selfhood",
-                    systemId: "system-1",
-                    systemSlug: "alt-theism",
-                    systemName: "Alt-Theism",
-                    nodeType: "concept",
-                    truthState: "canonical",
-                    summary: "A recursive account of the self.",
-                    degree: 2,
-                    x: 20,
-                    y: 25,
-                  },
-                  {
-                    id: "node-2",
-                    slug: "ritual-memory",
-                    label: "Ritual memory",
-                    systemId: "system-1",
-                    systemSlug: "alt-theism",
-                    systemName: "Alt-Theism",
-                    nodeType: "practice",
-                    truthState: "interpretive",
-                    summary: "Repeated forms that preserve memory.",
-                    degree: 1,
-                    x: 32,
-                    y: 70,
-                  },
-                  {
-                    id: "node-3",
-                    slug: "reciprocity",
-                    label: "Reciprocity",
-                    systemId: "system-2",
-                    systemSlug: "civic-pluralism",
-                    systemName: "Civic Pluralism",
-                    nodeType: "principle",
-                    truthState: "canonical",
-                    summary: "Mutual obligation limits power.",
-                    degree: 1,
-                    x: 72,
-                    y: 32,
-                  },
-                ],
-                edges: [
-                  {
-                    id: "edge-1",
-                    sourceId: "node-1",
-                    targetId: "node-2",
-                    relationship: "supports",
-                    crossSystem: false,
-                  },
-                  {
-                    id: "edge-2",
-                    sourceId: "node-1",
-                    targetId: "node-3",
-                    relationship: "analogous_to",
-                    crossSystem: true,
-                  },
-                ],
+              graph,
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+
+      if (url.includes("/api/v1/search?q=pro") || url.includes("/api/v1/search?q=prot")) {
+        return new Response(
+          JSON.stringify({
+            data: {
+              query: "prot",
+              systems: [],
+              pages: [],
+              nodes: [{ id: "node-4", title: "Protected dissent" }],
+              communities: [],
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+
+      if (url.endsWith("/api/v1/nodes/node-1/links") && init?.method === "POST") {
+        graph = {
+          ...graph,
+          totals: {
+            ...graph.totals,
+            edges: 3,
+            crossSystemEdges: 2,
+          },
+          nodes: graph.nodes.map((node) =>
+            node.id === "node-1" ? { ...node, degree: 3 } : node.id === "node-4" ? { ...node, degree: 1 } : node,
+          ),
+          edges: [
+            ...graph.edges,
+            {
+              id: "edge-3",
+              sourceId: "node-1",
+              targetId: "node-4",
+              relationship: "critiques",
+              crossSystem: true,
+            },
+          ],
+        };
+
+        return new Response(
+          JSON.stringify({
+            data: {
+              link: {
+                id: "edge-3",
+                sourceNodeId: "node-1",
+                targetNodeId: "node-4",
+                relationship: "critiques",
+                rationale: "Authored directly from the atlas.",
+              },
+            },
+          }),
+          { status: 201, headers: { "Content-Type": "application/json" } },
+        );
+      }
+
+      if (url.endsWith("/api/v1/nodes/node-1/links/edge-2") && init?.method === "DELETE") {
+        graph = {
+          ...graph,
+          totals: {
+            ...graph.totals,
+            edges: 2,
+            crossSystemEdges: 1,
+          },
+          nodes: graph.nodes.map((node) =>
+            node.id === "node-1" ? { ...node, degree: 2 } : node,
+          ),
+          edges: graph.edges.filter((edge) => edge.id !== "edge-2"),
+        };
+
+        return new Response(
+          JSON.stringify({
+            data: {
+              link: {
+                id: "edge-2",
+                sourceNodeId: "node-1",
+                deleted: true,
               },
             },
           }),
@@ -159,5 +275,17 @@ describe("AtlasPage", () => {
       "href",
       "/compare?left=alt-theism&right=civic-pluralism",
     );
+
+    await user.type(screen.getByLabelText("Search target nodes from atlas"), "prot");
+    await user.selectOptions(screen.getByLabelText("Select target node from atlas"), "node-4");
+    await user.selectOptions(screen.getByLabelText("Select relationship type from atlas"), "critiques");
+    await user.type(screen.getByLabelText("Relationship rationale from atlas"), "Authored directly from the atlas.");
+    await user.click(screen.getByRole("button", { name: /create relationship/i }));
+
+    expect(await screen.findByText(/2 outgoing visible relationships from this node/i)).toBeInTheDocument();
+
+    await user.click(screen.getAllByRole("button", { name: /^remove$/i })[0]);
+
+    expect(await screen.findByText(/1 outgoing visible relationships from this node/i)).toBeInTheDocument();
   });
 });

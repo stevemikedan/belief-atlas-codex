@@ -311,7 +311,7 @@ describe("Belief Atlas API", () => {
     expect(detailResponse.status).toBe(200);
     expect(
       detailResponse.body.data.links.some(
-        (link: { relationship: string; rationale: string | null }) =>
+        (link: { relationship: string; rationale: string | null; nodeId: string }) =>
           link.relationship === "influenced_by" &&
           link.rationale === "Cross-system comparison" &&
           link.nodeId === "dddddddd-dddd-4ddd-8ddd-dddddddddddd",

@@ -1,13 +1,30 @@
-import { useMemo, useState } from "react";
+import { FormEvent, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { EmptyState, ErrorState, LoadingState } from "../components/QueryStates";
 import { AtlasGraphView } from "../components/AtlasGraphView";
-import { useAtlas } from "../hooks/useBeliefAtlas";
+import { useAtlas, useCreateLink, useDeleteLink, useMe, useSearch } from "../hooks/useBeliefAtlas";
 
 const truthStateOptions = ["all", "canonical", "interpretive", "contested", "comparative"] as const;
+const relationshipOptions = [
+  "supports",
+  "contradicts",
+  "derives_from",
+  "analogous_to",
+  "expands_on",
+  "depends_on",
+  "part_of",
+  "branch_of",
+  "critiques",
+  "influenced_by",
+  "geographically_associated_with",
+  "historically_associated_with",
+] as const;
 
 export function AtlasPage() {
   const atlas = useAtlas();
+  const me = useMe();
+  const createLink = useCreateLink();
+  const deleteLink = useDeleteLink();
   const [searchParams, setSearchParams] = useSearchParams();
   const [systemFilter, setSystemFilter] = useState(searchParams.get("system") ?? "all");
   const [truthStateFilter, setTruthStateFilter] = useState<(typeof truthStateOptions)[number]>(
@@ -15,6 +32,13 @@ export function AtlasPage() {
   );
   const [query, setQuery] = useState(searchParams.get("q") ?? "");
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(searchParams.get("node"));
+  const [relationshipSearchTerm, setRelationshipSearchTerm] = useState("");
+  const [targetNodeId, setTargetNodeId] = useState("");
+  const [relationshipType, setRelationshipType] =
+    useState<(typeof relationshipOptions)[number]>("supports");
+  const [relationshipRationale, setRelationshipRationale] = useState("");
+  const [relationshipError, setRelationshipError] = useState<string | null>(null);
+  const relationshipSearch = useSearch(relationshipSearchTerm);
 
   const graph = atlas.data?.graph;
 
@@ -88,6 +112,10 @@ export function AtlasPage() {
   }
 
   const selectedNode = filtered?.selectedNode ?? null;
+  const availableTargets = relationshipSearch.data?.nodes.filter((node) => node.id !== selectedNode?.id) ?? [];
+  const authorableEdges = selectedNode
+    ? (filtered?.selectedEdges ?? []).filter((edge) => edge.sourceId === selectedNode.id)
+    : [];
   const relatedSystems = selectedNode
     ? Array.from(
         new Map(
@@ -142,6 +170,36 @@ export function AtlasPage() {
     }
 
     setSearchParams(params, { replace: true });
+  }
+
+  async function onCreateRelationship(event: FormEvent) {
+    event.preventDefault();
+
+    if (!selectedNode) {
+      return;
+    }
+
+    setRelationshipError(null);
+
+    if (!targetNodeId) {
+      setRelationshipError("Choose a target node before creating a relationship.");
+      return;
+    }
+
+    try {
+      await createLink.mutateAsync({
+        sourceNodeId: selectedNode.id,
+        targetNodeId,
+        relationship: relationshipType,
+        rationale: relationshipRationale,
+      });
+      setRelationshipSearchTerm("");
+      setTargetNodeId("");
+      setRelationshipRationale("");
+      await atlas.refetch();
+    } catch (error) {
+      setRelationshipError(error instanceof Error ? error.message : "Unable to create relationship.");
+    }
   }
 
   return (
@@ -344,7 +402,25 @@ export function AtlasPage() {
                             ? `${selectedNode.label} <-> ${otherNode.label}`
                             : selectedNode.label}
                         </p>
-                        {edge.crossSystem ? <span className="chip">Cross-system</span> : null}
+                        <div className="hero-actions">
+                          {edge.crossSystem ? <span className="chip">Cross-system</span> : null}
+                          {me.data && edge.sourceId === selectedNode.id ? (
+                            <button
+                              type="button"
+                              className="button button-secondary"
+                              onClick={async () => {
+                                await deleteLink.mutateAsync({
+                                  sourceNodeId: selectedNode.id,
+                                  linkId: edge.id,
+                                });
+                                await atlas.refetch();
+                              }}
+                              disabled={deleteLink.isPending}
+                            >
+                              {deleteLink.isPending ? "Removing..." : "Remove"}
+                            </button>
+                          ) : null}
+                        </div>
                       </div>
                     );
                   })
@@ -352,6 +428,76 @@ export function AtlasPage() {
                   <p>No visible relationships for the current filter set.</p>
                 )}
               </div>
+
+              {me.data ? (
+                <form className="panel stack" onSubmit={onCreateRelationship}>
+                  <span className="eyebrow">Author From Atlas</span>
+                  <h3>Create relationship from {selectedNode.label}</h3>
+                  <label className="field">
+                    <span>Search target nodes</span>
+                    <input
+                      aria-label="Search target nodes from atlas"
+                      value={relationshipSearchTerm}
+                      onChange={(event) => {
+                        setRelationshipSearchTerm(event.target.value);
+                        setTargetNodeId("");
+                      }}
+                      placeholder="Reciprocity, ritual memory..."
+                    />
+                  </label>
+                  <label className="field">
+                    <span>Target node</span>
+                    <select
+                      aria-label="Select target node from atlas"
+                      value={targetNodeId}
+                      onChange={(event) => setTargetNodeId(event.target.value)}
+                    >
+                      <option value="">Select a node</option>
+                      {availableTargets.map((node) => (
+                        <option key={node.id} value={node.id}>
+                          {node.title}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="field">
+                    <span>Relationship type</span>
+                    <select
+                      aria-label="Select relationship type from atlas"
+                      value={relationshipType}
+                      onChange={(event) =>
+                        setRelationshipType(event.target.value as (typeof relationshipOptions)[number])
+                      }
+                    >
+                      {relationshipOptions.map((option) => (
+                        <option key={option} value={option}>
+                          {option.replace(/_/g, " ")}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="field">
+                    <span>Rationale</span>
+                    <textarea
+                      aria-label="Relationship rationale from atlas"
+                      rows={3}
+                      value={relationshipRationale}
+                      onChange={(event) => setRelationshipRationale(event.target.value)}
+                    />
+                  </label>
+                  {relationshipError ? <div className="field-error-banner">{relationshipError}</div> : null}
+                  <div className="hero-actions">
+                    <button
+                      type="submit"
+                      className="button button-primary"
+                      disabled={createLink.isPending}
+                    >
+                      {createLink.isPending ? "Linking..." : "Create relationship"}
+                    </button>
+                    <small>{authorableEdges.length} outgoing visible relationships from this node</small>
+                  </div>
+                </form>
+              ) : null}
 
               <Link className="button button-primary" to={`/nodes/${selectedNode.id}`}>
                 Open node detail
