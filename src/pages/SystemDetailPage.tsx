@@ -222,6 +222,42 @@ export function SystemDetailPage({ section }: { section: keyof typeof labels }) 
                 <p>No pages match the current canon filters.</p>
               )}
             </>
+          ) : section === "debates" ? (
+            <>
+              <p>{sectionCopy(section, data)}</p>
+              {data.debates.length ? (
+                data.debates.map((debate) => (
+                  <div key={debate.id} className="relationship-card">
+                    <div className="card-header">
+                      <strong>{debate.title}</strong>
+                    </div>
+                    <p>{debate.summary}</p>
+                    <div className="hero-actions">
+                      <Link className="button button-secondary" to={`/communities/${data.community.slug}`}>
+                        Open community debate
+                      </Link>
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <p>No structured debates are recorded for this system yet.</p>
+              )}
+            </>
+          ) : section === "community" ? (
+            <>
+              <p>{sectionCopy(section, data)}</p>
+              <div className="relationship-card">
+                <div className="card-header">
+                  <strong>{data.community.title}</strong>
+                </div>
+                <p className="muted">{data.community.postCount} seeded posts</p>
+                <div className="hero-actions">
+                  <Link className="button button-secondary" to={`/communities/${data.community.slug}`}>
+                    Open community
+                  </Link>
+                </div>
+              </div>
+            </>
           ) : section === "concepts" || section === "claims" ? (
             <>
               <p>{sectionCopy(section, data)}</p>

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -382,5 +382,118 @@ describe("SystemDetailPage", () => {
 
     expect(screen.queryByText("Alt-Theism Overview")).not.toBeInTheDocument();
     expect(screen.getByText("Alt-Theism Doctrine")).toBeInTheDocument();
+  });
+
+  it("renders real debate and community actions for system detail tabs", async () => {
+    global.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+
+      if (url.endsWith("/api/v1/me")) {
+        return new Response(
+          JSON.stringify({
+            data: {
+              user: { id: "user-1", email: "user@example.com", platformRole: "user" },
+              profile: {
+                handle: "user",
+                displayName: "User",
+                bio: null,
+                allowGeoAffinity: false,
+                geoPrecision: "region",
+              },
+              memberships: [],
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+
+      if (url.endsWith("/api/v1/systems/alt-theism") && !init?.method) {
+        return new Response(
+          JSON.stringify({
+            data: {
+              id: "11111111-1111-4111-8111-111111111111",
+              slug: "alt-theism",
+              name: "Alt-Theism",
+              subtitle: "A recursive spiritual framework",
+              description: "Builds a layered worldview from self-reflection, ritual, and comparative metaphysics.",
+              systemType: "hybrid",
+              status: "active",
+              visibility: "public",
+              truthState: "canonical",
+              canonicalSummary: "Alt-Theism treats belief as a layered atlas.",
+              originStory: "Alt-Theism emerged from attempts to reconcile ritual continuity with modern recursive meaning.",
+              governanceModel: "founder-stewarded",
+              viewerFollowing: false,
+              featuredNodeTitles: ["Recursive selfhood"],
+              stats: {
+                pages: 12,
+                nodes: 47,
+                communities: 2,
+                followers: 10,
+              },
+              featuredPages: [],
+              pageIndex: [],
+              featuredNodes: [],
+              nodeIndex: [],
+              debates: [
+                {
+                  id: "debate-1",
+                  title: "Does ritual create truth or reveal it?",
+                  summary: "Core debate on whether ritual has generative or descriptive authority.",
+                },
+              ],
+              branches: [],
+              community: {
+                slug: "alt-theism-forum",
+                title: "Alt-Theism Forum",
+                postCount: 28,
+              },
+              atlasSnapshot: [],
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+
+      throw new Error(`Unhandled fetch in test: ${url}`);
+    }) as typeof fetch;
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={["/systems/alt-theism/debates"]}>
+          <Routes>
+            <Route path="/systems/:systemSlug/debates" element={<SystemDetailPage section="debates" />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText("Does ritual create truth or reveal it?")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /open community debate/i })).toHaveAttribute(
+      "href",
+      "/communities/alt-theism-forum",
+    );
+
+    cleanup();
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={["/systems/alt-theism/community"]}>
+          <Routes>
+            <Route path="/systems/:systemSlug/community" element={<SystemDetailPage section="community" />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText("Alt-Theism Forum")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /open community/i })).toHaveAttribute(
+      "href",
+      "/communities/alt-theism-forum",
+    );
   });
 });
