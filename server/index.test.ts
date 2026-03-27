@@ -1,7 +1,26 @@
 import request from "supertest";
+import { vi } from "vitest";
 import { createApp } from "./index";
 
+vi.mock("../db/env", () => ({
+  loadEnvironment: () => {},
+}));
+
 describe("Belief Atlas API", () => {
+  const originalDatabaseUrl = process.env.DATABASE_URL;
+
+  beforeAll(() => {
+    delete process.env.DATABASE_URL;
+  });
+
+  afterAll(() => {
+    if (originalDatabaseUrl) {
+      process.env.DATABASE_URL = originalDatabaseUrl;
+    } else {
+      delete process.env.DATABASE_URL;
+    }
+  });
+
   it("returns health information", async () => {
     const response = await request(createApp()).get("/api/v1/health");
 

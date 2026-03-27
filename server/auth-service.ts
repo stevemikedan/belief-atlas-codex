@@ -338,8 +338,15 @@ function createDatabaseAuthService() {
       }
       return user;
     },
-    async addMembership(_userId: string, _systemId: string, _role: string) {
-      return;
+    async addMembership(userId: string, systemId: string, role: string) {
+      await db
+        .insert(systemMemberships)
+        .values({
+          userId,
+          systemId,
+          role: role as "member" | "contributor" | "editor" | "moderator" | "steward",
+        })
+        .onConflictDoNothing();
     },
     async updateProfile(userId: string, input: UpdateProfileInput) {
       const duplicate = await db.query.profiles.findFirst({

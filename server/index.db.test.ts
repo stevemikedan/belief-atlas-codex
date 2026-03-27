@@ -2,9 +2,12 @@
 
 import request from "supertest";
 import { createDbConnection } from "../db/client";
+import { loadEnvironment } from "../db/env";
 import { resetDatabase, seedDatabase } from "../db/seed-runner";
 import { seedIds } from "../db/seed-data";
 import { createApp } from "./index";
+
+loadEnvironment();
 
 const shouldRunDbTests =
   process.env.BELIEF_ATLAS_DB_TESTS === "1" && Boolean(process.env.DATABASE_URL);

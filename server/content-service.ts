@@ -1,4 +1,4 @@
-import { and, count, desc, eq, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { createDb } from "../db/client";
 import { loadEnvironment } from "../db/env";
 import {
@@ -1481,7 +1481,7 @@ function createDatabaseContentService(): ContentService {
               type: nodesTable.nodeType,
             })
             .from(nodesTable)
-            .where(sql`${nodesTable.id} in ${sql.join(targetNodeIds.map((value) => sql`${value}`), sql`, `)}`)
+            .where(inArray(nodesTable.id, targetNodeIds))
         : [];
 
       const linkedNodeMap = new Map(linkedNodes.map((item) => [item.id, item]));

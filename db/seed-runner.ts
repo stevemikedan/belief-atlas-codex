@@ -69,9 +69,9 @@ export async function resetDatabase(db: BeliefAtlasDb) {
   await db.delete(posts);
   await db.delete(communities);
   await db.delete(links);
-  await db.delete(revisions);
   await db.delete(nodes);
   await db.delete(pages);
+  await db.delete(revisions);
   await db.delete(systemMemberships);
   await db.delete(systems);
   await db.delete(profiles);
