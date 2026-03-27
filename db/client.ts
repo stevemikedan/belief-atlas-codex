@@ -3,7 +3,7 @@ import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
 import * as schema from "./schema";
 
-export function createDb(databaseUrl = process.env.DATABASE_URL) {
+export function createDbConnection(databaseUrl = process.env.DATABASE_URL) {
   loadEnvironment();
   const resolvedUrl = databaseUrl ?? process.env.DATABASE_URL;
 
@@ -15,7 +15,12 @@ export function createDb(databaseUrl = process.env.DATABASE_URL) {
     prepare: false,
   });
 
-  return drizzle(client, { schema });
+  const db = drizzle(client, { schema });
+  return { db, client };
+}
+
+export function createDb(databaseUrl = process.env.DATABASE_URL) {
+  return createDbConnection(databaseUrl).db;
 }
 
 export type BeliefAtlasDb = ReturnType<typeof createDb>;
