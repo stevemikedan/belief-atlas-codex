@@ -152,4 +152,166 @@ describeDb("Belief Atlas API database mode", () => {
     expect(detail.body.data.title).toBe("Alt-Theism Overview Updated In DB Test");
     expect(detail.body.data.revisions[0].changeSummary).toBe("Verified DB-backed editorial revision flow");
   });
+
+  it("persists follows, votes, comments, and reply notifications in database mode", async () => {
+    const app = createApp();
+
+    const anikaLogin = await request(app).post("/api/v1/auth/login").send({
+      email: "anika@beliefatlas.local",
+      password: "development-only",
+    });
+    expect(anikaLogin.status).toBe(200);
+    const anikaToken = anikaLogin.body.data.token as string;
+
+    const systemBefore = await request(app)
+      .get("/api/v1/systems/civic-pluralism")
+      .set("x-session-token", anikaToken);
+    expect(systemBefore.status).toBe(200);
+    const systemFollowersBefore = systemBefore.body.data.stats.followers as number;
+
+    const followSystem = await request(app)
+      .post(`/api/v1/systems/${seedIds.systems.civicPluralism}/follow`)
+      .set("x-session-token", anikaToken);
+    expect(followSystem.status).toBe(200);
+    expect(followSystem.body.data.viewerFollowing).toBe(true);
+    expect(followSystem.body.data.followers).toBe(systemFollowersBefore + 1);
+
+    const systemAfter = await request(app)
+      .get("/api/v1/systems/civic-pluralism")
+      .set("x-session-token", anikaToken);
+    expect(systemAfter.status).toBe(200);
+    expect(systemAfter.body.data.viewerFollowing).toBe(true);
+
+    const communityBefore = await request(app)
+      .get("/api/v1/communities/civic-pluralism-hall")
+      .set("x-session-token", anikaToken);
+    expect(communityBefore.status).toBe(200);
+    const communityFollowerCountBefore = communityBefore.body.data.followerCount as number;
+
+    const followCommunity = await request(app)
+      .post(`/api/v1/communities/${seedIds.communities.civicPluralismHall}/follow`)
+      .set("x-session-token", anikaToken);
+    expect(followCommunity.status).toBe(200);
+    expect(followCommunity.body.data.viewerFollowing).toBe(true);
+    expect(followCommunity.body.data.followerCount).toBe(communityFollowerCountBefore + 1);
+
+    const vote = await request(app)
+      .post(`/api/v1/posts/${seedIds.posts.toleranceThresholds}/votes`)
+      .set("x-session-token", anikaToken)
+      .send({ value: 1 });
+    expect(vote.status).toBe(200);
+    expect(vote.body.data.postId).toBe(seedIds.posts.toleranceThresholds);
+    expect(vote.body.data.viewerVote).toBe(1);
+
+    const comment = await request(app)
+      .post(`/api/v1/posts/${seedIds.posts.toleranceThresholds}/comments`)
+      .set("x-session-token", anikaToken)
+      .send({
+        body: "This DB-backed reply verifies that discussion writes persist and generate notifications for the post author.",
+      });
+    expect(comment.status).toBe(201);
+    expect(comment.body.data.comment.author).toBe("Anika");
+
+    const postAfter = await request(app)
+      .get(`/api/v1/posts/${seedIds.posts.toleranceThresholds}`)
+      .set("x-session-token", anikaToken);
+    expect(postAfter.status).toBe(200);
+    expect(postAfter.body.data.viewerVote).toBe(1);
+    expect(postAfter.body.data.score).toBeGreaterThan(0);
+    expect(
+      postAfter.body.data.comments.some(
+        (entry: { body: string; author: string }) =>
+          entry.author === "Anika" && entry.body.includes("DB-backed reply verifies"),
+      ),
+    ).toBe(true);
+
+    const miraLogin = await request(app).post("/api/v1/auth/login").send({
+      email: "mira@beliefatlas.local",
+      password: "development-only",
+    });
+    expect(miraLogin.status).toBe(200);
+    const miraToken = miraLogin.body.data.token as string;
+
+    const miraNotifications = await request(app)
+      .get("/api/v1/notifications")
+      .set("x-session-token", miraToken);
+    expect(miraNotifications.status).toBe(200);
+    expect(
+      miraNotifications.body.data.some(
+        (item: { notificationType: string; href: string | null; message: string }) =>
+          item.notificationType === "reply" &&
+          item.href === `/posts/${seedIds.posts.toleranceThresholds}` &&
+          item.message.includes("Anika replied to your post"),
+      ),
+    ).toBe(true);
+  });
+
+  it("creates a report, resolves it as admin, and records moderation notifications in database mode", async () => {
+    const app = createApp();
+
+    const anikaLogin = await request(app).post("/api/v1/auth/login").send({
+      email: "anika@beliefatlas.local",
+      password: "development-only",
+    });
+    expect(anikaLogin.status).toBe(200);
+    const anikaToken = anikaLogin.body.data.token as string;
+
+    const report = await request(app)
+      .post("/api/v1/reports")
+      .set("x-session-token", anikaToken)
+      .send({
+        targetType: "post",
+        targetId: seedIds.posts.branchingDoctrine,
+        reasonCode: "misinformation",
+        details: "This report is created during the DB integration suite to validate moderation actions.",
+      });
+    expect(report.status).toBe(201);
+    const reportId = report.body.data.report.id as string;
+
+    const adminLogin = await request(app).post("/api/v1/auth/login").send({
+      email: "admin@beliefatlas.local",
+      password: "development-only",
+    });
+    expect(adminLogin.status).toBe(200);
+    const adminToken = adminLogin.body.data.token as string;
+
+    const resolve = await request(app)
+      .post(`/api/v1/reports/${reportId}/actions`)
+      .set("x-session-token", adminToken)
+      .send({
+        status: "resolved",
+        actionType: "remove",
+        reason: "Resolved during DB-backed moderation verification.",
+      });
+    expect(resolve.status).toBe(200);
+    expect(resolve.body.data.report.status).toBe("resolved");
+
+    const anikaNotifications = await request(app)
+      .get("/api/v1/notifications")
+      .set("x-session-token", anikaToken);
+    expect(anikaNotifications.status).toBe(200);
+    expect(
+      anikaNotifications.body.data.some(
+        (item: { notificationType: string; href: string | null; message: string }) =>
+          item.notificationType === "moderation_notice" &&
+          item.href === `/posts/${seedIds.posts.branchingDoctrine}` &&
+          item.message.includes("marked resolved"),
+      ),
+    ).toBe(true);
+
+    const markRead = await request(app)
+      .post("/api/v1/notifications/read-all")
+      .set("x-session-token", anikaToken)
+      .send({});
+    expect(markRead.status).toBe(200);
+    expect(markRead.body.data.updated).toBeGreaterThan(0);
+
+    const anikaNotificationsAfterRead = await request(app)
+      .get("/api/v1/notifications")
+      .set("x-session-token", anikaToken);
+    expect(anikaNotificationsAfterRead.status).toBe(200);
+    expect(
+      anikaNotificationsAfterRead.body.data.every((item: { readAt: string | null }) => item.readAt !== null),
+    ).toBe(true);
+  });
 });
