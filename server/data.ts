@@ -39,6 +39,7 @@ export const systems: SystemDetailRecord[] = [
     debates: [
       { id: "debate-1", title: "Does ritual create truth or reveal it?", summary: "Core debate on whether ritual has generative or descriptive authority." }
     ],
+    branches: [],
     community: {
       slug: "alt-theism-forum",
       title: "Alt-Theism Forum",
@@ -81,6 +82,7 @@ export const systems: SystemDetailRecord[] = [
     debates: [
       { id: "debate-2", title: "Can pluralism defend itself without becoming coercive?", summary: "Debate on limits of tolerance and civic enforcement." }
     ],
+    branches: [],
     community: {
       slug: "civic-pluralism-hall",
       title: "Civic Pluralism Hall",

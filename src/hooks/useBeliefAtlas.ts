@@ -93,6 +93,21 @@ export const useCreateSystem = () => {
   });
 };
 
+export const useCreateForkSystem = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: api.createForkSystem,
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["systems"] }),
+        queryClient.invalidateQueries({ queryKey: ["featured-systems"] }),
+        queryClient.invalidateQueries({ queryKey: ["system"] }),
+      ]);
+    },
+  });
+};
+
 export const useFollowSystem = () => {
   const queryClient = useQueryClient();
 

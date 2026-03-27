@@ -2,6 +2,7 @@ import { and, count, desc, eq, sql } from "drizzle-orm";
 import { createDb } from "../db/client";
 import { loadEnvironment } from "../db/env";
 import {
+  branches as branchesTable,
   comments as commentsTable,
   communities as communitiesTable,
   follows as followsTable,
@@ -19,6 +20,7 @@ import { atlas, communities, nodes, pages, systems } from "./data";
 import type {
   CreateLinkInput,
   CreateCommentInput,
+  CreateForkSystemInput,
   CommunityDetailRecord,
   CommunitySummaryRecord,
   ContentService,
@@ -59,6 +61,7 @@ function createMockContentService(): ContentService {
   const mockPostVotes = new Map<string, Map<string, -1 | 1>>();
   const mockSystemFollowers = new Map<string, Set<string>>();
   const mockCommunityFollowers = new Map<string, Set<string>>();
+  const mockBranches = new Map<string, { childSystemId: string; relationshipLabel: string }[]>();
 
   return {
     async listSystems() {
@@ -97,6 +100,7 @@ function createMockContentService(): ContentService {
         featuredPages: [],
         featuredNodes: [],
         debates: [],
+        branches: [],
         viewerFollowing: false,
         community: {
           slug: `${input.slug}-community`,
@@ -116,6 +120,72 @@ function createMockContentService(): ContentService {
         },
         membership: {
           role: "steward",
+        },
+      };
+    },
+    async createForkSystem(input, _actorUserId) {
+      const parent = systems.find((item) => item.id === input.parentSystemId);
+      if (!parent) {
+        throw new Error("Parent system not found.");
+      }
+
+      const existing = systems.find((item) => item.slug === input.slug);
+      if (existing) {
+        throw new Error("A system with that slug already exists.");
+      }
+
+      const id = crypto.randomUUID();
+      const created: SystemDetailRecord = {
+        id,
+        slug: input.slug,
+        name: input.name,
+        subtitle: input.subtitle,
+        description: input.description,
+        systemType: input.systemType,
+        status: "draft",
+        visibility: input.visibility,
+        truthState: "canonical",
+        canonicalSummary: input.canonicalSummary,
+        originStory: input.originStory,
+        governanceModel: input.governanceModel,
+        featuredNodeTitles: [],
+        stats: {
+          pages: 0,
+          nodes: 0,
+          communities: 0,
+          followers: 0,
+        },
+        featuredPages: [],
+        featuredNodes: [],
+        debates: [],
+        branches: [],
+        viewerFollowing: false,
+        community: {
+          slug: `${input.slug}-community`,
+          title: `${input.name} Community`,
+          postCount: 0,
+        },
+        atlasSnapshot: [],
+      };
+
+      systems.unshift(created);
+      const current = mockBranches.get(parent.id) ?? [];
+      current.push({ childSystemId: created.id, relationshipLabel: input.relationshipLabel });
+      mockBranches.set(parent.id, current);
+
+      return {
+        system: {
+          id,
+          slug: created.slug,
+          name: created.name,
+        },
+        membership: {
+          role: "steward",
+        },
+        branch: {
+          parentSystemId: parent.id,
+          childSystemId: created.id,
+          relationshipLabel: input.relationshipLabel,
         },
       };
     },
@@ -431,6 +501,19 @@ function createMockContentService(): ContentService {
 
       return {
         ...system,
+        branches: (mockBranches.get(system.id) ?? [])
+          .map((item) => {
+            const child = systems.find((candidate) => candidate.id === item.childSystemId);
+            return child
+              ? {
+                  systemId: child.id,
+                  slug: child.slug,
+                  name: child.name,
+                  relationshipLabel: item.relationshipLabel,
+                }
+              : null;
+          })
+          .filter((item): item is NonNullable<typeof item> => Boolean(item)),
         viewerFollowing: actorUserId
           ? (mockSystemFollowers.get(system.id)?.has(actorUserId) ?? false)
           : false,
@@ -706,6 +789,73 @@ function createDatabaseContentService(): ContentService {
         system,
         membership: {
           role: "steward",
+        },
+      };
+    },
+    async createForkSystem(input: CreateForkSystemInput, actorUserId: string) {
+      const parent = await db.query.systems.findFirst({
+        where: eq(systemsTable.id, input.parentSystemId),
+      });
+
+      if (!parent) {
+        throw new Error("Parent system not found.");
+      }
+
+      const existing = await db.query.systems.findFirst({
+        where: eq(systemsTable.slug, input.slug),
+      });
+
+      if (existing) {
+        throw new Error("A system with that slug already exists.");
+      }
+
+      const inserted = await db
+        .insert(systemsTable)
+        .values({
+          slug: input.slug,
+          name: input.name,
+          subtitle: input.subtitle,
+          description: input.description,
+          founderUserId: actorUserId,
+          status: "draft",
+          visibility: input.visibility,
+          systemType: input.systemType,
+          canonicalSummary: input.canonicalSummary,
+          originStory: input.originStory,
+          governanceModel: input.governanceModel,
+        })
+        .returning({
+          id: systemsTable.id,
+          slug: systemsTable.slug,
+          name: systemsTable.name,
+        });
+
+      const system = inserted[0];
+
+      await Promise.all([
+        db.insert(systemMembershipsTable).values({
+          systemId: system.id,
+          userId: actorUserId,
+          role: "steward",
+        }),
+        db.insert(branchesTable).values({
+          parentSystemId: input.parentSystemId,
+          childSystemId: system.id,
+          relationshipLabel: input.relationshipLabel,
+          reason: input.reason || null,
+          createdBy: actorUserId,
+        }),
+      ]);
+
+      return {
+        system,
+        membership: {
+          role: "steward",
+        },
+        branch: {
+          parentSystemId: input.parentSystemId,
+          childSystemId: system.id,
+          relationshipLabel: input.relationshipLabel,
         },
       };
     },
@@ -1107,7 +1257,7 @@ function createDatabaseContentService(): ContentService {
         return null;
       }
 
-      const [featuredPages, featuredNodes, community, pageCount, nodeCount, followerCount, viewerFollow] =
+      const [featuredPages, featuredNodes, community, pageCount, nodeCount, followerCount, viewerFollow, branchRows] =
         await Promise.all([
           db
             .select({
@@ -1160,6 +1310,16 @@ function createDatabaseContentService(): ContentService {
                 ),
               })
             : Promise.resolve(undefined),
+          db
+            .select({
+              systemId: systemsTable.id,
+              slug: systemsTable.slug,
+              name: systemsTable.name,
+              relationshipLabel: branchesTable.relationshipLabel,
+            })
+            .from(branchesTable)
+            .innerJoin(systemsTable, eq(systemsTable.id, branchesTable.childSystemId))
+            .where(eq(branchesTable.parentSystemId, system.id)),
         ]);
 
       const pageTotal = pageCount[0]?.total ?? 0;
@@ -1209,6 +1369,12 @@ function createDatabaseContentService(): ContentService {
           truthState: normalizeTruthState(item.truthState),
         })),
         debates: [],
+        branches: branchRows.map((item) => ({
+          systemId: item.systemId,
+          slug: item.slug,
+          name: item.name,
+          relationshipLabel: item.relationshipLabel,
+        })),
         community: {
           slug: community?.slug ?? "",
           title: community?.title ?? "No community yet",

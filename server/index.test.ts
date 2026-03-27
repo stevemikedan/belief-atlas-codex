@@ -532,6 +532,43 @@ describe("Belief Atlas API", () => {
     expect(updateResponse.body.data.profile.geoPrecision).toBe("city");
   });
 
+  it("creates a forked system from an existing parent", async () => {
+    const app = createApp();
+    const registerResponse = await request(app).post("/api/v1/auth/register").send({
+      email: "forker@example.com",
+      password: "strongpass1",
+      handle: "forker",
+      displayName: "Forker",
+    });
+
+    const token = registerResponse.body.data.token;
+    const createResponse = await request(app)
+      .post("/api/v1/systems/11111111-1111-4111-8111-111111111111/forks")
+      .set("x-session-token", token)
+      .send({
+        name: "Alt-Theism Reform",
+        slug: "alt-theism-reform",
+        subtitle: "A branch interpretation",
+        description: "A reformist branch that restructures ritual memory and canon boundaries.",
+        systemType: "hybrid",
+        visibility: "public",
+        canonicalSummary: "A branch summary",
+        originStory: "A branch origin story",
+        governanceModel: "editorial steward",
+        relationshipLabel: "branch_of",
+        reason: "Formalizing a sustained interpretive split.",
+      });
+
+    expect(createResponse.status).toBe(201);
+    expect(createResponse.body.data.branch.parentSystemId).toBe(
+      "11111111-1111-4111-8111-111111111111",
+    );
+
+    const detailResponse = await request(app).get("/api/v1/systems/alt-theism");
+    expect(detailResponse.status).toBe(200);
+    expect(detailResponse.body.data.branches.length).toBeGreaterThan(0);
+  });
+
   it("registers, logs in, and returns the current session user", async () => {
     const registerResponse = await request(createApp()).post("/api/v1/auth/register").send({
       email: "newuser@example.com",

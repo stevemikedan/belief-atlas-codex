@@ -1,5 +1,6 @@
 import type {
   CreateCommentInput,
+  CreateForkSystemInput,
   CreateReportInput,
   CreateLinkInput,
   CreateNodeInput,
@@ -180,6 +181,19 @@ export const api = {
       method: "POST",
       body: JSON.stringify(input),
     }),
+  createForkSystem: (input: CreateForkSystemInput) =>
+    mutate<{
+      system: Pick<SystemSummary, "id" | "slug" | "name">;
+      membership: { role: "steward" };
+      branch: {
+        parentSystemId: string;
+        childSystemId: string;
+        relationshipLabel: string;
+      };
+    }>(`/api/v1/systems/${input.parentSystemId}/forks`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
   createPage: (input: CreatePageInput) =>
     mutate<{
       page: { id: string; slug: string; status: string; truthState: string };
@@ -331,6 +345,12 @@ export type SystemDetail = SystemSummary & {
     id: string;
     title: string;
     summary: string;
+  }[];
+  branches: {
+    systemId: string;
+    slug: string;
+    name: string;
+    relationshipLabel: string;
   }[];
   community: {
     slug: string;

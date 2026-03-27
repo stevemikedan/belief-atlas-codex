@@ -47,6 +47,12 @@ export type SystemDetailRecord = SystemSummaryRecord & {
     title: string;
     summary: string;
   }[];
+  branches: {
+    systemId: string;
+    slug: string;
+    name: string;
+    relationshipLabel: string;
+  }[];
   community: {
     slug: string;
     title: string;
@@ -144,6 +150,12 @@ export type CreateSystemInput = {
   canonicalSummary: string;
   originStory: string;
   governanceModel: string;
+};
+
+export type CreateForkSystemInput = CreateSystemInput & {
+  parentSystemId: string;
+  relationshipLabel: string;
+  reason: string;
 };
 
 export type CreatePageInput = {
@@ -338,6 +350,15 @@ export interface ContentService {
   createSystem(input: CreateSystemInput, actorUserId: string): Promise<{
     system: Pick<SystemSummaryRecord, "id" | "slug" | "name">;
     membership: { role: "steward" };
+  }>;
+  createForkSystem(input: CreateForkSystemInput, actorUserId: string): Promise<{
+    system: Pick<SystemSummaryRecord, "id" | "slug" | "name">;
+    membership: { role: "steward" };
+    branch: {
+      parentSystemId: string;
+      childSystemId: string;
+      relationshipLabel: string;
+    };
   }>;
   createPage(input: CreatePageInput, actorUserId: string): Promise<{
     page: {

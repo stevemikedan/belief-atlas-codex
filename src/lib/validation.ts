@@ -48,6 +48,14 @@ export const createSystemSchema = z.object({
 
 export type CreateSystemInput = z.infer<typeof createSystemSchema>;
 
+export const createForkSystemSchema = createSystemSchema.extend({
+  parentSystemId: z.string().uuid(),
+  relationshipLabel: z.string().trim().min(3).max(60),
+  reason: z.string().trim().max(500),
+});
+
+export type CreateForkSystemInput = z.infer<typeof createForkSystemSchema>;
+
 export const createPageSchema = z.object({
   systemId: z.string().uuid(),
   title: z.string().trim().min(2).max(160),

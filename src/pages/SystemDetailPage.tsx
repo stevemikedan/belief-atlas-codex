@@ -80,6 +80,9 @@ export function SystemDetailPage({ section }: { section: keyof typeof labels }) 
             >
               {data.viewerFollowing ? "Following" : "Follow system"}
             </button>
+            <Link to={`/systems/${data.slug}/fork`} className="button button-secondary">
+              Fork system
+            </Link>
           </div>
         ) : null}
         <div className="stats-row">
@@ -127,6 +130,19 @@ export function SystemDetailPage({ section }: { section: keyof typeof labels }) 
                 <TruthStateBadge truthState={node.truthState} />
               </Link>
             ))}
+          </div>
+          <div className="panel stack">
+            <span className="eyebrow">Branches</span>
+            {data.branches.length ? (
+              data.branches.map((branch) => (
+                <Link key={branch.systemId} to={`/systems/${branch.slug}`} className="list-link">
+                  <span>{branch.name}</span>
+                  <span className="muted">{branch.relationshipLabel}</span>
+                </Link>
+              ))
+            ) : (
+              <p className="muted">No child branches recorded yet.</p>
+            )}
           </div>
         </aside>
       </section>

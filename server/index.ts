@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { loadEnvironment } from "../db/env";
 import {
   createCommentSchema,
+  createForkSystemSchema,
   loginSchema,
   registerSchema,
   createPostSchema,
@@ -221,6 +222,39 @@ export function createApp() {
           details: {},
         },
       });
+    }
+  });
+
+  app.post("/api/v1/systems/:systemId/forks", async (req, res) => {
+    const me = await getAuthenticatedUser(req, res, authService);
+    if (!me) {
+      return;
+    }
+
+    const parsed = createForkSystemSchema.safeParse({
+      ...req.body,
+      parentSystemId: req.params.systemId,
+    });
+
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "Invalid fork system payload.",
+          details: parsed.error.flatten(),
+        },
+      });
+    }
+
+    try {
+      const data = await contentService.createForkSystem(parsed.data, me.user.id);
+      return res.status(201).json({ data });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to create forked system.";
+      const status =
+        message.includes("already exists") ? 409 : message.includes("not found") ? 404 : 500;
+      const code = status === 409 ? "CONFLICT" : status === 404 ? "NOT_FOUND" : "INTERNAL_ERROR";
+      return res.status(status).json({ error: { code, message, details: {} } });
     }
   });
 

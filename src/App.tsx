@@ -6,6 +6,7 @@ import { CommunitiesPage } from "./pages/CommunitiesPage";
 import { CommunityDetailPage } from "./pages/CommunityDetailPage";
 import { CreateNodePage } from "./pages/CreateNodePage";
 import { CreatePagePage } from "./pages/CreatePagePage";
+import { CreateForkSystemPage } from "./pages/CreateForkSystemPage";
 import { ComparePage } from "./pages/ComparePage";
 import { CreateSystemPage } from "./pages/CreateSystemPage";
 import { DashboardPage } from "./pages/DashboardPage";
@@ -111,6 +112,14 @@ export function App() {
           element={
             <AuthGate mode="protected">
               <CreateSystemPage />
+            </AuthGate>
+          }
+        />
+        <Route
+          path="/systems/:systemSlug/fork"
+          element={
+            <AuthGate mode="protected">
+              <CreateForkSystemPage />
             </AuthGate>
           }
         />

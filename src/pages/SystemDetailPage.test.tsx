@@ -59,6 +59,7 @@ describe("SystemDetailPage", () => {
               featuredPages: [],
               featuredNodes: [],
               debates: [],
+              branches: [],
               community: {
                 slug: "alt-theism-forum",
                 title: "Alt-Theism Forum",
