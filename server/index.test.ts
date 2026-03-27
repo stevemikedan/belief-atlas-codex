@@ -313,6 +313,29 @@ describe("Belief Atlas API", () => {
     ).toBe(true);
   });
 
+  it("deletes a relationship between nodes", async () => {
+    const registerResponse = await request(createApp()).post("/api/v1/auth/register").send({
+      email: "linkremover@example.com",
+      password: "strongpass1",
+      handle: "linkremover",
+      displayName: "Link Remover",
+    });
+
+    const token = registerResponse.body.data.token;
+    const response = await request(createApp())
+      .delete("/api/v1/nodes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/links/link-1")
+      .set("x-session-token", token);
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.link.deleted).toBe(true);
+
+    const detailResponse = await request(createApp()).get("/api/v1/nodes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+    expect(detailResponse.status).toBe(200);
+    expect(
+      detailResponse.body.data.links.some((link: { id: string }) => link.id === "link-1"),
+    ).toBe(false);
+  });
+
   it("creates a post in a community and exposes it by id", async () => {
     const registerResponse = await request(createApp()).post("/api/v1/auth/register").send({
       email: "poster@example.com",

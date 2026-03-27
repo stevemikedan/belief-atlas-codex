@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { AtlasGraphView } from "../components/AtlasGraphView";
 import { ErrorState, LoadingState } from "../components/QueryStates";
 import { TruthStateBadge } from "../components/TruthStateBadge";
 import { useFollowSystem, useMe, useSystem, useUnfollowSystem } from "../hooks/useBeliefAtlas";
@@ -48,6 +49,7 @@ export function SystemDetailPage({ section }: { section: keyof typeof labels }) 
   const unfollowSystem = useUnfollowSystem();
   const [truthFilter, setTruthFilter] = useState("all");
   const [pageTypeFilter, setPageTypeFilter] = useState("all");
+  const [selectedAtlasNodeId, setSelectedAtlasNodeId] = useState<string | null>(null);
   const data = system.data;
 
   const canonPageTypes = useMemo(() => {
@@ -84,6 +86,28 @@ export function SystemDetailPage({ section }: { section: keyof typeof labels }) 
 
     return base.filter((node) => truthFilter === "all" || node.truthState === truthFilter);
   }, [data, section, truthFilter]);
+
+  const selectedAtlasNode = useMemo(() => {
+    if (!data) {
+      return null;
+    }
+
+    return (
+      data.atlasGraph.nodes.find((node) => node.id === selectedAtlasNodeId) ??
+      data.atlasGraph.nodes[0] ??
+      null
+    );
+  }, [data, selectedAtlasNodeId]);
+
+  const selectedAtlasEdges = useMemo(() => {
+    if (!data || !selectedAtlasNode) {
+      return [];
+    }
+
+    return data.atlasGraph.edges.filter(
+      (edge) => edge.sourceId === selectedAtlasNode.id || edge.targetId === selectedAtlasNode.id,
+    );
+  }, [data, selectedAtlasNode]);
 
   if (system.isLoading) {
     return (
@@ -266,6 +290,56 @@ export function SystemDetailPage({ section }: { section: keyof typeof labels }) 
                 ))
               ) : (
                 <p>No revision or branch activity is recorded for this system yet.</p>
+              )}
+            </>
+          ) : section === "atlas" ? (
+            <>
+              <p>{sectionCopy(section, data)}</p>
+              {data.atlasGraph.nodes.length ? (
+                <>
+                  <AtlasGraphView
+                    graph={data.atlasGraph}
+                    selectedNodeId={selectedAtlasNode?.id ?? null}
+                    onSelectNode={setSelectedAtlasNodeId}
+                  />
+                  <div className="atlas-node-list" aria-label="System atlas node list">
+                    {data.atlasGraph.nodes.map((node) => (
+                      <button
+                        key={node.id}
+                        type="button"
+                        className={`atlas-node-chip ${selectedAtlasNode?.id === node.id ? "active" : ""}`}
+                        onClick={() => setSelectedAtlasNodeId(node.id)}
+                      >
+                        <strong>{node.label}</strong>
+                        <span>{`${node.systemName} | ${node.nodeType} | ${node.truthState}`}</span>
+                      </button>
+                    ))}
+                  </div>
+                  {selectedAtlasNode ? (
+                    <div className="relationship-card">
+                      <div className="card-header">
+                        <strong>{selectedAtlasNode.label}</strong>
+                        {selectedAtlasNode.truthState === "unresolved" ? (
+                          <span className="chip">unresolved</span>
+                        ) : (
+                          <TruthStateBadge truthState={selectedAtlasNode.truthState} />
+                        )}
+                      </div>
+                      <p>{selectedAtlasNode.summary ?? "No summary available for this node yet."}</p>
+                      <p className="muted">{selectedAtlasEdges.length} connected relationships in this scoped atlas view.</p>
+                      <div className="hero-actions">
+                        <Link className="button button-secondary" to={`/nodes/${selectedAtlasNode.id}`}>
+                          Open node
+                        </Link>
+                        <Link className="button button-secondary" to={`/atlas?system=${data.slug}&node=${selectedAtlasNode.id}`}>
+                          Open full atlas
+                        </Link>
+                      </div>
+                    </div>
+                  ) : null}
+                </>
+              ) : (
+                <p>No atlas nodes are available for this system yet.</p>
               )}
             </>
           ) : section === "community" ? (

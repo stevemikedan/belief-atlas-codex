@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import type { AtlasSummary } from "../lib/api";
 import { EmptyState, ErrorState, LoadingState } from "../components/QueryStates";
+import { AtlasGraphView } from "../components/AtlasGraphView";
 import { useAtlas } from "../hooks/useBeliefAtlas";
 
 const truthStateOptions = ["all", "canonical", "interpretive", "contested", "comparative"] as const;
@@ -267,10 +267,8 @@ export function AtlasPage() {
           </div>
 
           {filtered && filtered.nodes.length > 0 ? (
-            <AtlasGraph
-              atlas={atlas.data}
-              nodes={filtered.nodes}
-              edges={filtered.edges}
+            <AtlasGraphView
+              graph={{ ...atlas.data.graph, nodes: filtered.nodes, edges: filtered.edges }}
               selectedNodeId={selectedNode?.id ?? null}
               onSelectNode={(nodeId) => {
                 setSelectedNodeId(nodeId);
@@ -400,104 +398,5 @@ export function AtlasPage() {
         ))}
       </div>
     </section>
-  );
-}
-
-function AtlasGraph({
-  atlas,
-  nodes,
-  edges,
-  selectedNodeId,
-  onSelectNode,
-}: {
-  atlas: AtlasSummary;
-  nodes: AtlasSummary["graph"]["nodes"];
-  edges: AtlasSummary["graph"]["edges"];
-  selectedNodeId: string | null;
-  onSelectNode: (nodeId: string) => void;
-}) {
-  const nodeMap = useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes]);
-
-  return (
-    <svg viewBox="0 0 100 100" className="atlas-graph" role="img" aria-label="Belief Atlas graph">
-      <rect x="0" y="0" width="100" height="100" rx="4" className="atlas-graph-bg" />
-      {atlas.graph.systems.map((system) => {
-        const systemNodes = nodes.filter((node) => node.systemId === system.id);
-        if (!systemNodes.length) {
-          return null;
-        }
-
-        const x = Math.min(...systemNodes.map((node) => node.x)) - 7;
-        const width = Math.max(...systemNodes.map((node) => node.x)) - x + 7;
-
-        return (
-          <g key={system.id}>
-            <rect
-              x={x}
-              y="6"
-              width={width}
-              height="88"
-              rx="6"
-              fill={system.color}
-              opacity="0.08"
-            />
-            <text x={x + 2} y="12" className="atlas-graph-label">
-              {system.name}
-            </text>
-          </g>
-        );
-      })}
-
-      {edges.map((edge) => {
-        const source = nodeMap.get(edge.sourceId);
-        const target = nodeMap.get(edge.targetId);
-        if (!source || !target) {
-          return null;
-        }
-
-        const active =
-          selectedNodeId === null ||
-          edge.sourceId === selectedNodeId ||
-          edge.targetId === selectedNodeId;
-
-        return (
-          <line
-            key={edge.id}
-            x1={source.x}
-            y1={source.y}
-            x2={target.x}
-            y2={target.y}
-            className={`atlas-edge ${edge.crossSystem ? "cross-system" : ""} ${active ? "active" : ""}`}
-          />
-        );
-      })}
-
-      {nodes.map((node) => (
-        <g
-          key={node.id}
-          className={`atlas-node ${selectedNodeId === node.id ? "active" : ""}`}
-          onClick={() => onSelectNode(node.id)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" || event.key === " ") {
-              event.preventDefault();
-              onSelectNode(node.id);
-            }
-          }}
-          role="button"
-          tabIndex={0}
-          aria-label={`Select ${node.label}`}
-        >
-          <circle
-            cx={node.x}
-            cy={node.y}
-            r={4 + Math.min(node.degree, 4)}
-            className={`atlas-node-dot ${node.truthState}`}
-          />
-          <text x={node.x} y={node.y - 7} textAnchor="middle" className="atlas-node-text">
-            {node.label}
-          </text>
-        </g>
-      ))}
-    </svg>
   );
 }

@@ -2,7 +2,7 @@ import { FormEvent, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ErrorState, LoadingState } from "../components/QueryStates";
 import { TruthStateBadge } from "../components/TruthStateBadge";
-import { useCreateLink, useMe, useNode, useSearch } from "../hooks/useBeliefAtlas";
+import { useCreateLink, useDeleteLink, useMe, useNode, useSearch } from "../hooks/useBeliefAtlas";
 
 const relationshipOptions = [
   "supports",
@@ -24,6 +24,7 @@ export function NodeDetailPage() {
   const node = useNode(nodeId);
   const me = useMe();
   const createLink = useCreateLink();
+  const deleteLink = useDeleteLink();
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedTargetId, setSelectedTargetId] = useState("");
   const [relationship, setRelationship] =
@@ -212,6 +213,19 @@ export function NodeDetailPage() {
                     >
                       Compare systems
                     </Link>
+                  ) : null}
+                  {me.data ? (
+                    <button
+                      type="button"
+                      className="button button-secondary"
+                      onClick={async () => {
+                        await deleteLink.mutateAsync({ sourceNodeId: nodeData.id, linkId: link.id });
+                        await node.refetch();
+                      }}
+                      disabled={deleteLink.isPending}
+                    >
+                      {deleteLink.isPending ? "Removing..." : "Remove relationship"}
+                    </button>
                   ) : null}
                 </div>
               </div>

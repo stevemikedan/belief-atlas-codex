@@ -1,5 +1,6 @@
-import { and, count, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { createDb } from "../db/client";
+import type { BeliefAtlasDb } from "../db/client";
 import { loadEnvironment } from "../db/env";
 import {
   branches as branchesTable,
@@ -103,6 +104,7 @@ function createMockContentService(): ContentService {
         featuredNodes: [],
         nodeIndex: [],
         debates: [],
+        atlasGraph: emptyAtlasGraph(),
         history: [],
         branches: [],
         viewerFollowing: false,
@@ -164,6 +166,7 @@ function createMockContentService(): ContentService {
         featuredNodes: [],
         nodeIndex: [],
         debates: [],
+        atlasGraph: emptyAtlasGraph(),
         history: [],
         branches: [],
         viewerFollowing: false,
@@ -427,6 +430,22 @@ function createMockContentService(): ContentService {
         },
       };
     },
+    async deleteLink(linkId, sourceNodeId) {
+      const source = nodes.find((item) => item.id === sourceNodeId);
+      if (!source) {
+        throw new Error("Node not found.");
+      }
+
+      source.links = source.links.filter((link) => link.id !== linkId);
+
+      return {
+        link: {
+          id: linkId,
+          sourceNodeId,
+          deleted: true as const,
+        },
+      };
+    },
     async createPost(input, _actorUserId) {
       const community = communities.find((item) => item.id === input.communityId);
       if (!community) {
@@ -570,6 +589,7 @@ function createMockContentService(): ContentService {
 
       return {
         ...system,
+        atlasGraph: scopeAtlasGraph(atlas.graph, system.slug),
         history: [...system.history, ...pageHistory, ...nodeHistory]
           .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
           .slice(0, 12),
@@ -1201,6 +1221,30 @@ function createDatabaseContentService(): ContentService {
         },
       };
     },
+    async deleteLink(linkId: string, sourceNodeId: string) {
+      const deleted = await db
+        .delete(linksTable)
+        .where(
+          and(
+            eq(linksTable.id, linkId),
+            eq(linksTable.sourceEntityType, "node"),
+            eq(linksTable.sourceEntityId, sourceNodeId),
+          ),
+        )
+        .returning({ id: linksTable.id });
+
+      if (!deleted.length) {
+        throw new Error("Relationship not found.");
+      }
+
+      return {
+        link: {
+          id: linkId,
+          sourceNodeId,
+          deleted: true as const,
+        },
+      };
+    },
     async createPost(input: CreatePostInput, actorUserId: string) {
       const community = await db.query.communities.findFirst({
         where: eq(communitiesTable.id, input.communityId),
@@ -1501,6 +1545,8 @@ function createDatabaseContentService(): ContentService {
         .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
         .slice(0, 12);
 
+      const scopedAtlasGraph = await buildDatabaseScopedAtlasGraph(db, system.id, system.slug);
+
       return {
         id: system.id,
         slug: system.slug,
@@ -1551,6 +1597,7 @@ function createDatabaseContentService(): ContentService {
           summary: item.summary,
         })),
         debates: [],
+        atlasGraph: scopedAtlasGraph,
         history,
         branches: branchRows.map((item) => ({
           systemId: item.systemId,
@@ -2304,6 +2351,163 @@ function buildAtlasGraph(input: {
     nodes: positionedNodes,
     edges: input.edges,
   };
+}
+
+function emptyAtlasGraph(): AtlasSummaryRecord["graph"] {
+  return {
+    totals: {
+      systems: 0,
+      nodes: 0,
+      edges: 0,
+      crossSystemEdges: 0,
+    },
+    systems: [],
+    nodes: [],
+    edges: [],
+  };
+}
+
+function scopeAtlasGraph(graph: AtlasSummaryRecord["graph"], systemSlug: string): AtlasSummaryRecord["graph"] {
+  const localNodeIds = new Set(
+    graph.nodes.filter((node) => node.systemSlug === systemSlug).map((node) => node.id),
+  );
+
+  if (!localNodeIds.size) {
+    return emptyAtlasGraph();
+  }
+
+  const edges = graph.edges.filter(
+    (edge) => localNodeIds.has(edge.sourceId) || localNodeIds.has(edge.targetId),
+  );
+  const includedNodeIds = new Set<string>(Array.from(localNodeIds));
+  for (const edge of edges) {
+    includedNodeIds.add(edge.sourceId);
+    includedNodeIds.add(edge.targetId);
+  }
+
+  const nodes = graph.nodes.filter((node) => includedNodeIds.has(node.id));
+  const includedSystemIds = new Set(nodes.map((node) => node.systemId));
+  const systems = graph.systems.filter((system) => includedSystemIds.has(system.id));
+
+  return buildAtlasGraph({ systems, nodes, edges });
+}
+
+async function buildDatabaseScopedAtlasGraph(
+  db: BeliefAtlasDb,
+  systemId: string,
+  systemSlug: string,
+): Promise<AtlasSummaryRecord["graph"]> {
+  const localNodes = await db
+    .select({
+      id: nodesTable.id,
+      slug: nodesTable.slug,
+      title: nodesTable.title,
+      summary: nodesTable.summary,
+      nodeType: nodesTable.nodeType,
+      truthState: nodesTable.truthState,
+      systemId: nodesTable.systemId,
+      systemSlug: systemsTable.slug,
+      systemName: systemsTable.name,
+    })
+    .from(nodesTable)
+    .innerJoin(systemsTable, eq(systemsTable.id, nodesTable.systemId))
+    .where(eq(nodesTable.systemId, systemId));
+
+  if (!localNodes.length) {
+    return emptyAtlasGraph();
+  }
+
+  const localNodeIds = localNodes.map((node) => node.id);
+  const edgeRows = await db
+    .select({
+      id: linksTable.id,
+      sourceId: linksTable.sourceEntityId,
+      targetId: linksTable.targetEntityId,
+      relationship: linksTable.linkType,
+    })
+    .from(linksTable)
+    .where(
+      and(
+        eq(linksTable.sourceEntityType, "node"),
+        eq(linksTable.targetEntityType, "node"),
+        or(
+          inArray(linksTable.sourceEntityId, localNodeIds),
+          inArray(linksTable.targetEntityId, localNodeIds),
+        ),
+      ),
+    );
+
+  const includedNodeIds = new Set<string>(localNodeIds);
+  for (const edge of edgeRows) {
+    includedNodeIds.add(edge.sourceId);
+    includedNodeIds.add(edge.targetId);
+  }
+
+  const graphNodes = await db
+    .select({
+      id: nodesTable.id,
+      slug: nodesTable.slug,
+      title: nodesTable.title,
+      summary: nodesTable.summary,
+      nodeType: nodesTable.nodeType,
+      truthState: nodesTable.truthState,
+      systemId: nodesTable.systemId,
+      systemSlug: systemsTable.slug,
+      systemName: systemsTable.name,
+    })
+    .from(nodesTable)
+    .innerJoin(systemsTable, eq(systemsTable.id, nodesTable.systemId))
+    .where(inArray(nodesTable.id, Array.from(includedNodeIds)));
+
+  const systemIds = Array.from(new Set(graphNodes.map((node) => node.systemId)));
+  const graphSystems = await db
+    .select({
+      id: systemsTable.id,
+      slug: systemsTable.slug,
+      name: systemsTable.name,
+    })
+    .from(systemsTable)
+    .where(inArray(systemsTable.id, systemIds));
+
+  return buildAtlasGraph({
+    systems: graphSystems
+      .sort((left, right) => {
+        if (left.slug === systemSlug) {
+          return -1;
+        }
+        if (right.slug === systemSlug) {
+          return 1;
+        }
+        return left.name.localeCompare(right.name);
+      })
+      .map((system, index) => ({
+        ...system,
+        color: colorForIndex(index),
+      })),
+    nodes: graphNodes.map((node) => ({
+      id: node.id,
+      slug: node.slug,
+      label: node.title,
+      systemId: node.systemId,
+      systemSlug: node.systemSlug,
+      systemName: node.systemName,
+      nodeType: node.nodeType,
+      truthState: normalizeTruthState(node.truthState),
+      summary: node.summary,
+    })),
+    edges: edgeRows.map((edge) => {
+      const source = graphNodes.find((node) => node.id === edge.sourceId);
+      const target = graphNodes.find((node) => node.id === edge.targetId);
+
+      return {
+        id: edge.id,
+        sourceId: edge.sourceId,
+        targetId: edge.targetId,
+        relationship: edge.relationship,
+        crossSystem: source?.systemId !== target?.systemId,
+      };
+    }),
+  });
 }
 
 function colorForIndex(index: number) {

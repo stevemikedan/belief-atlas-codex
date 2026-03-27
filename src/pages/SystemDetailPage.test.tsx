@@ -93,6 +93,35 @@ describe("SystemDetailPage", () => {
                 },
               ],
               debates: [],
+              atlasGraph: {
+                totals: { systems: 1, nodes: 1, edges: 0, crossSystemEdges: 0 },
+                systems: [
+                  {
+                    id: "11111111-1111-4111-8111-111111111111",
+                    slug: "alt-theism",
+                    name: "Alt-Theism",
+                    nodeCount: 1,
+                    color: "#d98324",
+                  },
+                ],
+                nodes: [
+                  {
+                    id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                    slug: "recursive-selfhood",
+                    label: "Recursive selfhood",
+                    systemId: "11111111-1111-4111-8111-111111111111",
+                    systemSlug: "alt-theism",
+                    systemName: "Alt-Theism",
+                    nodeType: "concept",
+                    truthState: "canonical",
+                    summary: "The self as both observer and participant in belief formation.",
+                    degree: 0,
+                    x: 20,
+                    y: 25,
+                  },
+                ],
+                edges: [],
+              },
               history: [],
               branches: [],
               community: {
@@ -236,6 +265,35 @@ describe("SystemDetailPage", () => {
                 },
               ],
               debates: [],
+              atlasGraph: {
+                totals: { systems: 1, nodes: 1, edges: 0, crossSystemEdges: 0 },
+                systems: [
+                  {
+                    id: "11111111-1111-4111-8111-111111111111",
+                    slug: "alt-theism",
+                    name: "Alt-Theism",
+                    nodeCount: 1,
+                    color: "#d98324",
+                  },
+                ],
+                nodes: [
+                  {
+                    id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                    slug: "recursive-selfhood",
+                    label: "Recursive selfhood",
+                    systemId: "11111111-1111-4111-8111-111111111111",
+                    systemSlug: "alt-theism",
+                    systemName: "Alt-Theism",
+                    nodeType: "concept",
+                    truthState: "canonical",
+                    summary: "The self as both observer and participant in belief formation.",
+                    degree: 0,
+                    x: 20,
+                    y: 25,
+                  },
+                ],
+                edges: [],
+              },
               history: [],
               branches: [],
               community: {
@@ -346,6 +404,57 @@ describe("SystemDetailPage", () => {
               featuredNodes: [],
               nodeIndex: [],
               debates: [],
+              atlasGraph: {
+                totals: { systems: 1, nodes: 2, edges: 1, crossSystemEdges: 0 },
+                systems: [
+                  {
+                    id: "11111111-1111-4111-8111-111111111111",
+                    slug: "alt-theism",
+                    name: "Alt-Theism",
+                    nodeCount: 2,
+                    color: "#d98324",
+                  },
+                ],
+                nodes: [
+                  {
+                    id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                    slug: "recursive-selfhood",
+                    label: "Recursive selfhood",
+                    systemId: "11111111-1111-4111-8111-111111111111",
+                    systemSlug: "alt-theism",
+                    systemName: "Alt-Theism",
+                    nodeType: "concept",
+                    truthState: "canonical",
+                    summary: "The self as both observer and participant in belief formation.",
+                    degree: 1,
+                    x: 20,
+                    y: 25,
+                  },
+                  {
+                    id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+                    slug: "ritual-memory",
+                    label: "Ritual memory",
+                    systemId: "11111111-1111-4111-8111-111111111111",
+                    systemSlug: "alt-theism",
+                    systemName: "Alt-Theism",
+                    nodeType: "practice",
+                    truthState: "interpretive",
+                    summary: "The archive of repeated forms that stabilizes interpretive identity.",
+                    degree: 1,
+                    x: 32,
+                    y: 70,
+                  },
+                ],
+                edges: [
+                  {
+                    id: "edge-1",
+                    sourceId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                    targetId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+                    relationship: "supports",
+                    crossSystem: false,
+                  },
+                ],
+              },
               history: [],
               branches: [],
               community: {
@@ -445,6 +554,12 @@ describe("SystemDetailPage", () => {
                   summary: "Core debate on whether ritual has generative or descriptive authority.",
                 },
               ],
+              atlasGraph: {
+                totals: { systems: 1, nodes: 0, edges: 0, crossSystemEdges: 0 },
+                systems: [],
+                nodes: [],
+                edges: [],
+              },
               history: [],
               branches: [],
               community: {
@@ -553,6 +668,12 @@ describe("SystemDetailPage", () => {
               featuredNodes: [],
               nodeIndex: [],
               debates: [],
+              atlasGraph: {
+                totals: { systems: 0, nodes: 0, edges: 0, crossSystemEdges: 0 },
+                systems: [],
+                nodes: [],
+                edges: [],
+              },
               history: [
                 {
                   id: "history-1",
@@ -608,6 +729,143 @@ describe("SystemDetailPage", () => {
     expect(screen.getAllByRole("link", { name: /open event target/i })[0]).toHaveAttribute(
       "href",
       "/systems/alt-theism-reform",
+    );
+  });
+
+  it("renders a system-scoped atlas view", async () => {
+    global.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+
+      if (url.endsWith("/api/v1/me")) {
+        return new Response(
+          JSON.stringify({
+            data: {
+              user: { id: "user-1", email: "user@example.com", platformRole: "user" },
+              profile: {
+                handle: "user",
+                displayName: "User",
+                bio: null,
+                allowGeoAffinity: false,
+                geoPrecision: "region",
+              },
+              memberships: [],
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+
+      if (url.endsWith("/api/v1/systems/alt-theism") && !init?.method) {
+        return new Response(
+          JSON.stringify({
+            data: {
+              id: "11111111-1111-4111-8111-111111111111",
+              slug: "alt-theism",
+              name: "Alt-Theism",
+              subtitle: "A recursive spiritual framework",
+              description: "Builds a layered worldview from self-reflection, ritual, and comparative metaphysics.",
+              systemType: "hybrid",
+              status: "active",
+              visibility: "public",
+              truthState: "canonical",
+              canonicalSummary: "Alt-Theism treats belief as a layered atlas.",
+              originStory: "Alt-Theism emerged from attempts to reconcile ritual continuity with modern recursive meaning.",
+              governanceModel: "founder-stewarded",
+              viewerFollowing: false,
+              featuredNodeTitles: ["Recursive selfhood"],
+              stats: { pages: 12, nodes: 47, communities: 2, followers: 10 },
+              featuredPages: [],
+              pageIndex: [],
+              featuredNodes: [],
+              nodeIndex: [],
+              debates: [],
+              atlasGraph: {
+                totals: { systems: 2, nodes: 3, edges: 2, crossSystemEdges: 1 },
+                systems: [
+                  { id: "system-1", slug: "alt-theism", name: "Alt-Theism", nodeCount: 2, color: "#d98324" },
+                  { id: "system-2", slug: "civic-pluralism", name: "Civic Pluralism", nodeCount: 1, color: "#2f7f6d" },
+                ],
+                nodes: [
+                  {
+                    id: "node-1",
+                    slug: "recursive-selfhood",
+                    label: "Recursive selfhood",
+                    systemId: "system-1",
+                    systemSlug: "alt-theism",
+                    systemName: "Alt-Theism",
+                    nodeType: "concept",
+                    truthState: "canonical",
+                    summary: "A recursive account of the self.",
+                    degree: 2,
+                    x: 20,
+                    y: 25,
+                  },
+                  {
+                    id: "node-2",
+                    slug: "ritual-memory",
+                    label: "Ritual memory",
+                    systemId: "system-1",
+                    systemSlug: "alt-theism",
+                    systemName: "Alt-Theism",
+                    nodeType: "practice",
+                    truthState: "interpretive",
+                    summary: "Repeated forms that preserve memory.",
+                    degree: 1,
+                    x: 32,
+                    y: 70,
+                  },
+                  {
+                    id: "node-3",
+                    slug: "reciprocity",
+                    label: "Reciprocity",
+                    systemId: "system-2",
+                    systemSlug: "civic-pluralism",
+                    systemName: "Civic Pluralism",
+                    nodeType: "principle",
+                    truthState: "canonical",
+                    summary: "Mutual obligation limits power.",
+                    degree: 1,
+                    x: 72,
+                    y: 32,
+                  },
+                ],
+                edges: [
+                  { id: "edge-1", sourceId: "node-1", targetId: "node-2", relationship: "supports", crossSystem: false },
+                  { id: "edge-2", sourceId: "node-1", targetId: "node-3", relationship: "analogous_to", crossSystem: true },
+                ],
+              },
+              history: [],
+              branches: [],
+              community: { slug: "alt-theism-forum", title: "Alt-Theism Forum", postCount: 28 },
+              atlasSnapshot: [],
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+
+      throw new Error(`Unhandled fetch in test: ${url}`);
+    }) as typeof fetch;
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={["/systems/alt-theism/atlas"]}>
+          <Routes>
+            <Route path="/systems/:systemSlug/atlas" element={<SystemDetailPage section="atlas" />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByRole("img", { name: /belief atlas graph/i })).toBeInTheDocument();
+    expect(screen.getByText(/2 connected relationships in this scoped atlas view/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /open full atlas/i })).toHaveAttribute(
+      "href",
+      "/atlas?system=alt-theism&node=node-1",
     );
   });
 });

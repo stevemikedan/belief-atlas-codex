@@ -75,6 +75,66 @@ export const systems: SystemDetailRecord[] = [
     debates: [
       { id: "debate-1", title: "Does ritual create truth or reveal it?", summary: "Core debate on whether ritual has generative or descriptive authority." }
     ],
+    atlasGraph: {
+      totals: {
+        systems: 2,
+        nodes: 3,
+        edges: 2,
+        crossSystemEdges: 1,
+      },
+      systems: [
+        { id: "11111111-1111-4111-8111-111111111111", slug: "alt-theism", name: "Alt-Theism", nodeCount: 2, color: "#d98324" },
+        { id: "22222222-2222-4222-8222-222222222222", slug: "civic-pluralism", name: "Civic Pluralism", nodeCount: 1, color: "#2f7f6d" },
+      ],
+      nodes: [
+        {
+          id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          slug: "recursive-selfhood",
+          label: "Recursive selfhood",
+          systemId: "11111111-1111-4111-8111-111111111111",
+          systemSlug: "alt-theism",
+          systemName: "Alt-Theism",
+          nodeType: "concept",
+          truthState: "canonical",
+          summary: "The self as both observer and participant in belief formation.",
+          degree: 2,
+          x: 20,
+          y: 25,
+        },
+        {
+          id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+          slug: "ritual-memory",
+          label: "Ritual memory",
+          systemId: "11111111-1111-4111-8111-111111111111",
+          systemSlug: "alt-theism",
+          systemName: "Alt-Theism",
+          nodeType: "practice",
+          truthState: "interpretive",
+          summary: "The archive of repeated forms that stabilizes interpretive identity.",
+          degree: 1,
+          x: 32,
+          y: 70,
+        },
+        {
+          id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+          slug: "reciprocity",
+          label: "Reciprocity",
+          systemId: "22222222-2222-4222-8222-222222222222",
+          systemSlug: "civic-pluralism",
+          systemName: "Civic Pluralism",
+          nodeType: "principle",
+          truthState: "canonical",
+          summary: "Mutual obligation as a constraint on legitimate power.",
+          degree: 1,
+          x: 72,
+          y: 32,
+        },
+      ],
+      edges: [
+        { id: "link-1", sourceId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", targetId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", relationship: "supports", crossSystem: false },
+        { id: "link-2", sourceId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", targetId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", relationship: "analogous_to", crossSystem: true },
+      ],
+    },
     history: [
       {
         id: "history-alt-page-1",
@@ -174,6 +234,50 @@ export const systems: SystemDetailRecord[] = [
     debates: [
       { id: "debate-2", title: "Can pluralism defend itself without becoming coercive?", summary: "Debate on limits of tolerance and civic enforcement." }
     ],
+    atlasGraph: {
+      totals: {
+        systems: 1,
+        nodes: 2,
+        edges: 1,
+        crossSystemEdges: 0,
+      },
+      systems: [
+        { id: "22222222-2222-4222-8222-222222222222", slug: "civic-pluralism", name: "Civic Pluralism", nodeCount: 2, color: "#2f7f6d" },
+      ],
+      nodes: [
+        {
+          id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+          slug: "reciprocity",
+          label: "Reciprocity",
+          systemId: "22222222-2222-4222-8222-222222222222",
+          systemSlug: "civic-pluralism",
+          systemName: "Civic Pluralism",
+          nodeType: "principle",
+          truthState: "canonical",
+          summary: "Mutual obligation as a constraint on legitimate power.",
+          degree: 1,
+          x: 30,
+          y: 30,
+        },
+        {
+          id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+          slug: "protected-dissent",
+          label: "Protected dissent",
+          systemId: "22222222-2222-4222-8222-222222222222",
+          systemSlug: "civic-pluralism",
+          systemName: "Civic Pluralism",
+          nodeType: "claim",
+          truthState: "contested",
+          summary: "Institutions need protected channels for principled disagreement.",
+          degree: 1,
+          x: 70,
+          y: 68,
+        },
+      ],
+      edges: [
+        { id: "link-3", sourceId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", targetId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", relationship: "depends_on", crossSystem: false },
+      ],
+    },
     history: [
       {
         id: "history-civic-page-1",

@@ -234,6 +234,17 @@ export const api = {
       method: "POST",
       body: JSON.stringify(input),
     }),
+  deleteLink: (sourceNodeId: string, linkId: string) =>
+    mutate<{
+      link: {
+        id: string;
+        sourceNodeId: string;
+        deleted: true;
+      };
+    }>(`/api/v1/nodes/${sourceNodeId}/links/${linkId}`, {
+      method: "DELETE",
+      body: JSON.stringify({}),
+    }),
   createReport: (input: CreateReportInput) =>
     mutate<{
       report: ModerationReport;
@@ -369,6 +380,7 @@ export type SystemDetail = SystemSummary & {
     title: string;
     summary: string;
   }[];
+  atlasGraph: AtlasSummary["graph"];
   history: {
     id: string;
     eventType: "page_revision" | "node_revision" | "branch_event";

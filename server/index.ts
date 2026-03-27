@@ -565,6 +565,30 @@ export function createApp() {
     }
   });
 
+  app.delete("/api/v1/nodes/:id/links/:linkId", async (req, res) => {
+    const me = await getAuthenticatedUser(req, res, authService);
+    if (!me) {
+      return;
+    }
+
+    try {
+      const data = await contentService.deleteLink(req.params.linkId, req.params.id, me.user.id);
+      return res.json({ data });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to delete relationship.";
+      const code = message.includes("not found") ? "NOT_FOUND" : "INTERNAL_ERROR";
+      const status = code === "NOT_FOUND" ? 404 : 500;
+
+      return res.status(status).json({
+        error: {
+          code,
+          message,
+          details: {},
+        },
+      });
+    }
+  });
+
   app.get("/api/v1/communities", (_req, res) => {
     contentService.listCommunities().then((data) => {
       res.json({

@@ -209,6 +209,18 @@ export const useCreateLink = () => {
   });
 };
 
+export const useDeleteLink = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ sourceNodeId, linkId }: { sourceNodeId: string; linkId: string }) =>
+      api.deleteLink(sourceNodeId, linkId),
+    onSuccess: async (data) => {
+      await queryClient.invalidateQueries({ queryKey: ["node", data.link.sourceNodeId] });
+    },
+  });
+};
+
 export const useReports = () =>
   useQuery({
     queryKey: ["reports"],

@@ -63,6 +63,7 @@ export type SystemDetailRecord = SystemSummaryRecord & {
     title: string;
     summary: string;
   }[];
+  atlasGraph: AtlasGraphRecord;
   history: {
     id: string;
     eventType: "page_revision" | "node_revision" | "branch_event";
@@ -200,6 +201,8 @@ export type AtlasSummaryRecord = {
     }[];
   };
 };
+
+export type AtlasGraphRecord = AtlasSummaryRecord["graph"];
 
 export type CreateSystemInput = {
   name: string;
@@ -468,6 +471,13 @@ export interface ContentService {
       sourceNodeId: string;
       targetNodeId: string;
       relationship: string;
+    };
+  }>;
+  deleteLink(linkId: string, sourceNodeId: string, actorUserId: string): Promise<{
+    link: {
+      id: string;
+      sourceNodeId: string;
+      deleted: true;
     };
   }>;
   createPost(input: CreatePostInput, actorUserId: string): Promise<{

@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { NodeDetailPage } from "./NodeDetailPage";
 
 describe("NodeDetailPage", () => {
-  it("creates a relationship from the node detail screen", async () => {
+  it("creates and removes a relationship from the node detail screen", async () => {
     const user = userEvent.setup();
     let relationships = [
       {
@@ -126,6 +126,26 @@ describe("NodeDetailPage", () => {
         );
       }
 
+      if (
+        url.endsWith("/api/v1/nodes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/links/link-2") &&
+        init?.method === "DELETE"
+      ) {
+        relationships = relationships.filter((link) => link.id !== "link-2");
+
+        return new Response(
+          JSON.stringify({
+            data: {
+              link: {
+                id: "link-2",
+                sourceNodeId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                deleted: true,
+              },
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+
       throw new Error(`Unhandled fetch in test: ${url}`);
     }) as typeof fetch;
 
@@ -162,5 +182,9 @@ describe("NodeDetailPage", () => {
       "href",
       "/atlas?system=alt-theism&node=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
     );
+
+    await user.click(screen.getAllByRole("button", { name: /remove relationship/i })[0]);
+
+    expect(screen.queryByText("Reciprocity")).not.toBeInTheDocument();
   });
 });
