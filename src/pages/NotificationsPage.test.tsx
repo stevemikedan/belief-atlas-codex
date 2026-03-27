@@ -21,6 +21,7 @@ describe("NotificationsPage", () => {
                 notificationType: "reply",
                 entityType: "post",
                 entityId: "post-1",
+                href: "/posts/post-1",
                 message: "User replied to your post.",
                 readAt,
                 createdAt: "2026-03-26",

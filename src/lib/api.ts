@@ -502,6 +502,7 @@ export type NotificationItem = {
   notificationType: string;
   entityType: string | null;
   entityId: string | null;
+  href?: string | null;
   message: string;
   readAt: string | null;
   createdAt: string;

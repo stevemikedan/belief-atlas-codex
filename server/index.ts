@@ -719,6 +719,7 @@ export function createApp() {
           entityType: "post",
           entityId: parsed.data.postId,
           message: `${me.profile.displayName} replied to your post.`,
+          href: `/posts/${parsed.data.postId}`,
         });
       }
       return res.status(201).json({ data: { comment: data.comment } });
@@ -863,6 +864,8 @@ export function createApp() {
           entityType: data.report.targetType,
           entityId: data.report.targetId,
           message: `Your report on ${data.report.targetType} was marked ${data.report.status}.`,
+          href:
+            data.report.targetType === "post" ? `/posts/${data.report.targetId}` : undefined,
         });
       }
       return res.json({ data });

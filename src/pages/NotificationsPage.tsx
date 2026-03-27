@@ -65,6 +65,10 @@ export function NotificationsPage() {
 }
 
 function notificationHref(item: NotificationItem) {
+  if (item.href) {
+    return item.href;
+  }
+
   if (!item.entityType || !item.entityId) {
     return null;
   }
