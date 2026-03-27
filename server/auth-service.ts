@@ -13,6 +13,7 @@ import type {
   AuthUserRecord,
   MeRecord,
   ProfileRecord,
+  PublicProfileRecord,
   SessionRecord,
 } from "./auth-types";
 
@@ -198,6 +199,19 @@ function createMockAuthService() {
         geoPrecision: profile.geoPrecision,
       };
     },
+    async getProfileByHandle(handle: string): Promise<PublicProfileRecord | null> {
+      const profile = mockProfiles.find((candidate) => candidate.handle === handle);
+      if (!profile) {
+        return null;
+      }
+
+      return {
+        handle: profile.handle,
+        displayName: profile.displayName,
+        bio: profile.bio,
+        memberships: mockMembershipStore.get(profile.userId) ?? [],
+      };
+    },
   };
 }
 
@@ -381,6 +395,33 @@ function createDatabaseAuthService() {
       }
 
       return updated[0];
+    },
+    async getProfileByHandle(handle: string): Promise<PublicProfileRecord | null> {
+      const profile = await db.query.profiles.findFirst({
+        where: eq(profilesTable.handle, handle),
+      });
+
+      if (!profile) {
+        return null;
+      }
+
+      const memberships = await db
+        .select({
+          systemId: systemMemberships.systemId,
+          role: systemMemberships.role,
+        })
+        .from(systemMemberships)
+        .where(eq(systemMemberships.userId, profile.userId));
+
+      return {
+        handle: profile.handle,
+        displayName: profile.displayName,
+        bio: profile.bio,
+        memberships: memberships.map((membership) => ({
+          systemId: membership.systemId,
+          role: membership.role,
+        })),
+      };
     },
   };
 }

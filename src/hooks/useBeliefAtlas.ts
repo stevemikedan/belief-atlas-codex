@@ -358,6 +358,12 @@ export const usePost = (id: string) =>
     queryFn: () => api.getPost(id),
   });
 
+export const useProfile = (handle: string) =>
+  useQuery({
+    queryKey: ["profile", handle],
+    queryFn: () => api.getProfile(handle),
+  });
+
 export const useSearch = (query: string) =>
   useQuery({
     queryKey: ["search", query],

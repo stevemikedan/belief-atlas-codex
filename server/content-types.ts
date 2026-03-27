@@ -121,6 +121,7 @@ export type CommunityDetailRecord = CommunitySummaryRecord & {
     title: string;
     excerpt: string;
     author: string;
+    authorHandle: string | null;
     score: number;
   }[];
 };
@@ -330,6 +331,7 @@ export type PostDetailRecord = {
   postType: string;
   author: string;
   authorUserId: string | null;
+  authorHandle: string | null;
   score: number;
   viewerVote: -1 | 0 | 1;
   community: {
@@ -340,6 +342,7 @@ export type PostDetailRecord = {
     id: string;
     parentCommentId: string | null;
     author: string;
+    authorHandle: string | null;
     body: string;
   }[];
 };

@@ -7,7 +7,13 @@ import { PostDetailPage } from "./PostDetailPage";
 describe("PostDetailPage", () => {
   it("submits a report for the current post, votes, and posts a reply", async () => {
     const user = userEvent.setup();
-    let comments = [] as { id: string; parentCommentId: string | null; author: string; body: string }[];
+    let comments = [] as {
+      id: string;
+      parentCommentId: string | null;
+      author: string;
+      authorHandle: string | null;
+      body: string;
+    }[];
     let score = 2;
     let viewerVote: -1 | 0 | 1 = 0;
 
@@ -42,6 +48,7 @@ describe("PostDetailPage", () => {
               body: "Debating whether ritual descriptions belong in canon or commentary.",
               postType: "discussion",
               author: "Anika",
+              authorHandle: "anika",
               score,
               viewerVote,
               community: { slug: "alt-theism-forum", title: "Alt-Theism Forum" },
@@ -73,6 +80,7 @@ describe("PostDetailPage", () => {
             id: "comment-1",
             parentCommentId: null,
             author: "User",
+            authorHandle: "user",
             body: "Needs moderation review",
           },
         ];

@@ -22,6 +22,7 @@ import { PageDetailPage } from "./pages/PageDetailPage";
 import { PostDetailPage } from "./pages/PostDetailPage";
 import { PrivacySettingsPage } from "./pages/PrivacySettingsPage";
 import { ProfileSettingsPage } from "./pages/ProfileSettingsPage";
+import { ProfilePage } from "./pages/ProfilePage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { SearchPage } from "./pages/SearchPage";
 import { SystemDetailPage } from "./pages/SystemDetailPage";
@@ -67,6 +68,7 @@ export function App() {
         <Route path="/communities/:communitySlug" element={<CommunityDetailPage />} />
         <Route path="/search" element={<SearchPage />} />
         <Route path="/posts/:postId" element={<PostDetailPage />} />
+        <Route path="/profiles/:handle" element={<ProfilePage />} />
         <Route
           path="/login"
           element={

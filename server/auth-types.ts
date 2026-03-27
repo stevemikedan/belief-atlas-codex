@@ -46,6 +46,13 @@ export type LoginResult = {
   user: { id: string; email: string };
 };
 
+export type PublicProfileRecord = {
+  handle: string;
+  displayName: string;
+  bio: string | null;
+  memberships: { systemId: string; role: string }[];
+};
+
 export interface AuthService {
   register(input: {
     email: string;
@@ -67,4 +74,5 @@ export interface AuthService {
     allowGeoAffinity: boolean;
     geoPrecision: string;
   }): Promise<MeRecord["profile"]>;
+  getProfileByHandle(handle: string): Promise<PublicProfileRecord | null>;
 }

@@ -284,6 +284,7 @@ export const api = {
   getCommunities: () => request<CommunitySummary[]>("/api/v1/communities"),
   getCommunity: (slug: string) => request<CommunityDetail>(`/api/v1/communities/${slug}`),
   getPost: (id: string) => request<PostDetail>(`/api/v1/posts/${id}`),
+  getProfile: (handle: string) => request<PublicProfile>(`/api/v1/profiles/${handle}`),
   search: (q: string) => request<SearchResult>(`/api/v1/search?q=${encodeURIComponent(q)}`),
   compare: (left: string, right: string) =>
     request<CompareResult>(`/api/v1/compare?left=${encodeURIComponent(left)}&right=${encodeURIComponent(right)}`),
@@ -425,6 +426,7 @@ export type CommunityDetail = CommunitySummary & {
     title: string;
     excerpt: string;
     author: string;
+    authorHandle: string | null;
     score: number;
   }[];
 };
@@ -435,6 +437,7 @@ export type PostDetail = {
   body: string;
   postType: string;
   author: string;
+  authorHandle: string | null;
   score: number;
   viewerVote: -1 | 0 | 1;
   community: {
@@ -445,8 +448,16 @@ export type PostDetail = {
     id: string;
     parentCommentId: string | null;
     author: string;
+    authorHandle: string | null;
     body: string;
   }[];
+};
+
+export type PublicProfile = {
+  handle: string;
+  displayName: string;
+  bio: string | null;
+  memberships: { systemId: string; role: string }[];
 };
 
 export type SearchResult = {

@@ -569,6 +569,38 @@ describe("Belief Atlas API", () => {
     expect(detailResponse.body.data.branches.length).toBeGreaterThan(0);
   });
 
+  it("returns a public profile by handle", async () => {
+    const app = createApp();
+    const registerResponse = await request(app).post("/api/v1/auth/register").send({
+      email: "publicprofile@example.com",
+      password: "strongpass1",
+      handle: "publicprofile",
+      displayName: "Public Profile",
+    });
+
+    const token = registerResponse.body.data.token;
+    await request(app)
+      .post("/api/v1/systems")
+      .set("x-session-token", token)
+      .send({
+        name: "Profile Steward System",
+        slug: "profile-steward-system",
+        subtitle: "A test worldview",
+        description: "This is a valid description for a newly created test system.",
+        systemType: "custom",
+        visibility: "public",
+        canonicalSummary: "A concise summary",
+        originStory: "A simple origin story",
+        governanceModel: "founder-stewarded",
+      });
+
+    const response = await request(app).get("/api/v1/profiles/publicprofile");
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.displayName).toBe("Public Profile");
+    expect(response.body.data.memberships.length).toBeGreaterThan(0);
+  });
+
   it("registers, logs in, and returns the current session user", async () => {
     const registerResponse = await request(createApp()).post("/api/v1/auth/register").send({
       email: "newuser@example.com",

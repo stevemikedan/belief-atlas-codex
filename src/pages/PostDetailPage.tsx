@@ -1,5 +1,5 @@
 import { FormEvent, useState } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { EmptyState, ErrorState, LoadingState } from "../components/QueryStates";
 import {
   useCreateComment,
@@ -90,7 +90,7 @@ export function PostDetailPage() {
         <span className="eyebrow">{postData.postType}</span>
         <h1>{postData.title}</h1>
         <p className="muted">
-          {postData.author} | {postData.community.title}
+          {postData.authorHandle ? <Link to={`/profiles/${postData.authorHandle}`}>{postData.author}</Link> : postData.author} | {postData.community.title}
         </p>
         <p>{postData.body}</p>
         <div className="hero-actions">
@@ -178,7 +178,9 @@ export function PostDetailPage() {
           {postData.comments.map((comment) => (
             <article key={comment.id} className="card">
               <div className="card-header">
-                <strong>{comment.author}</strong>
+                <strong>
+                  {comment.authorHandle ? <Link to={`/profiles/${comment.authorHandle}`}>{comment.author}</Link> : comment.author}
+                </strong>
               </div>
               <p>{comment.body}</p>
             </article>

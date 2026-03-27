@@ -176,6 +176,22 @@ export function createApp() {
     }
   });
 
+  app.get("/api/v1/profiles/:handle", async (req, res) => {
+    const data = await authService.getProfileByHandle(req.params.handle);
+
+    if (!data) {
+      return res.status(404).json({
+        error: {
+          code: "NOT_FOUND",
+          message: "Profile not found.",
+          details: {},
+        },
+      });
+    }
+
+    return res.json({ data });
+  });
+
   app.get("/api/v1/systems", (_req, res) => {
     contentService.listSystems().then((data) => {
       res.json({ data, meta: { total: data.length } });

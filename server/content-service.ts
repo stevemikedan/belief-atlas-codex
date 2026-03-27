@@ -56,7 +56,7 @@ export function getContentServiceMode() {
 function createMockContentService(): ContentService {
   const mockComments = new Map<
     string,
-    { id: string; parentCommentId: string | null; author: string; body: string }[]
+    { id: string; parentCommentId: string | null; author: string; authorHandle: string | null; body: string }[]
   >();
   const mockPostVotes = new Map<string, Map<string, -1 | 1>>();
   const mockSystemFollowers = new Map<string, Set<string>>();
@@ -400,6 +400,7 @@ function createMockContentService(): ContentService {
         title: input.title,
         excerpt: input.body.slice(0, 140),
         author: "Belief Atlas Admin",
+        authorHandle: "atlasadmin",
         score: 0,
       });
       community.postCount = community.posts.length;
@@ -424,6 +425,7 @@ function createMockContentService(): ContentService {
         id: crypto.randomUUID(),
         parentCommentId: null,
         author: "Authenticated User",
+        authorHandle: "authenticated_user",
         body: input.body,
       };
       const existing = mockComments.get(input.postId) ?? [];
@@ -597,6 +599,7 @@ function createMockContentService(): ContentService {
         postType: "discussion",
         author: post.author,
         authorUserId: post.author === "Belief Atlas Admin" ? "00000000-0000-4000-8000-000000000001" : null,
+        authorHandle: post.authorHandle ?? null,
         score: post.score ?? 0,
         viewerVote: mockPostVotes.get(post.id)?.get(actorUserId ?? "") ?? 0,
         community: {
@@ -1609,10 +1612,12 @@ function createDatabaseContentService(): ContentService {
             id: postsTable.id,
             title: postsTable.title,
             excerpt: postsTable.body,
-            author: sql<string>`'Unknown'`,
+            author: sql<string>`coalesce(${profilesTable.displayName}, 'Unknown')`,
+            authorHandle: profilesTable.handle,
             score: postsTable.score,
           })
           .from(postsTable)
+          .leftJoin(profilesTable, eq(profilesTable.userId, postsTable.authorId))
           .where(eq(postsTable.communityId, community.id))
           .orderBy(desc(postsTable.createdAt))
           .limit(20),
@@ -1655,17 +1660,22 @@ function createDatabaseContentService(): ContentService {
         return null;
       }
 
-      const [community, comments, existingVote] = await Promise.all([
+      const [community, authorProfile, comments, existingVote] = await Promise.all([
         db.query.communities.findFirst({
           where: eq(communitiesTable.id, post.communityId),
+        }),
+        db.query.profiles.findFirst({
+          where: eq(profilesTable.userId, post.authorId),
         }),
         db
           .select({
             id: commentsTable.id,
             body: commentsTable.body,
-            author: sql<string>`'Unknown'`,
+            author: sql<string>`coalesce(${profilesTable.displayName}, 'Unknown')`,
+            authorHandle: profilesTable.handle,
           })
           .from(commentsTable)
+          .leftJoin(profilesTable, eq(profilesTable.userId, commentsTable.authorId))
           .where(eq(commentsTable.postId, post.id))
           .orderBy(desc(commentsTable.createdAt)),
         actorUserId
@@ -1684,8 +1694,9 @@ function createDatabaseContentService(): ContentService {
         title: post.title,
         body: post.body,
         postType: post.postType,
-        author: "Belief Atlas Admin",
-        authorUserId: "00000000-0000-4000-8000-000000000001",
+        author: authorProfile?.displayName ?? "Unknown",
+        authorUserId: post.authorId,
+        authorHandle: authorProfile?.handle ?? null,
         score: post.score,
         viewerVote: existingVote?.value === -1 ? -1 : existingVote?.value === 1 ? 1 : 0,
         community: {
@@ -1696,6 +1707,7 @@ function createDatabaseContentService(): ContentService {
           id: item.id,
           parentCommentId: null,
           author: item.author,
+          authorHandle: item.authorHandle ?? null,
           body: item.body,
         })),
       };
