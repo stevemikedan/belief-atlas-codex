@@ -231,6 +231,8 @@ export const api = {
         targetNodeId: string;
         relationship: string;
         rationale: string | null;
+        weight: number | null;
+        confidence: number | null;
       };
     }>(`/api/v1/nodes/${input.sourceNodeId}/links`, {
       method: "POST",
@@ -244,6 +246,8 @@ export const api = {
         targetNodeId: string;
         relationship: string;
         rationale: string | null;
+        weight: number | null;
+        confidence: number | null;
       };
     }>(`/api/v1/nodes/${input.sourceNodeId}/links/${input.linkId}`, {
       method: "PATCH",
@@ -350,6 +354,8 @@ export type LinkedItem = {
   crossSystem: boolean;
   relationship: string;
   rationale: string | null;
+  weight: number | null;
+  confidence: number | null;
 };
 
 export type SystemDetail = SystemSummary & {
@@ -576,7 +582,10 @@ export type AtlasSummary = {
       sourceId: string;
       targetId: string;
       relationship: string;
+      rationale: string | null;
       crossSystem: boolean;
+      weight: number | null;
+      confidence: number | null;
     }[];
   };
 };

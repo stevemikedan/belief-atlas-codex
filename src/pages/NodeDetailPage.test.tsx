@@ -20,6 +20,8 @@ describe("NodeDetailPage", () => {
         crossSystem: false,
         relationship: "supports",
         rationale: "Initial seeded relation.",
+        weight: 3,
+        confidence: 0.72,
       },
     ];
 
@@ -109,6 +111,8 @@ describe("NodeDetailPage", () => {
             crossSystem: true,
             relationship: "influenced_by",
             rationale: "",
+            weight: 2,
+            confidence: 0.55,
           },
           ...relationships,
         ];
@@ -122,6 +126,8 @@ describe("NodeDetailPage", () => {
                 targetNodeId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
                 relationship: "influenced_by",
                 rationale: null,
+                weight: null,
+                confidence: null,
               },
             },
           }),
@@ -139,6 +145,8 @@ describe("NodeDetailPage", () => {
                 ...link,
                 relationship: "critiques",
                 rationale: "Updated to reflect a sharper editorial disagreement.",
+                weight: 5,
+                confidence: 0.91,
               }
             : link,
         );
@@ -152,6 +160,8 @@ describe("NodeDetailPage", () => {
                 targetNodeId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
                 relationship: "critiques",
                 rationale: "Updated to reflect a sharper editorial disagreement.",
+                weight: 5,
+                confidence: 0.91,
               },
             },
           }),
@@ -204,6 +214,8 @@ describe("NodeDetailPage", () => {
       "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
     );
     await user.selectOptions(screen.getByLabelText("Relationship"), "influenced_by");
+    await user.type(screen.getByLabelText("Weight"), "2");
+    await user.type(screen.getByLabelText("Confidence"), "0.55");
     await user.click(screen.getByRole("button", { name: /add relationship/i }));
 
     expect(await screen.findByText("Reciprocity")).toBeInTheDocument();
@@ -226,12 +238,17 @@ describe("NodeDetailPage", () => {
       screen.getByLabelText("Editorial rationale for Reciprocity"),
       "Updated to reflect a sharper editorial disagreement.",
     );
+    await user.clear(screen.getByLabelText("Weight for Reciprocity"));
+    await user.type(screen.getByLabelText("Weight for Reciprocity"), "5");
+    await user.clear(screen.getByLabelText("Confidence for Reciprocity"));
+    await user.type(screen.getByLabelText("Confidence for Reciprocity"), "0.91");
     await user.click(screen.getByRole("button", { name: /save relationship/i }));
 
     expect(await screen.findByText(/critiques \| principle \| civic pluralism/i)).toBeInTheDocument();
     expect(
       screen.getByText("Updated to reflect a sharper editorial disagreement."),
     ).toBeInTheDocument();
+    expect(screen.getByText(/weight 5 \| confidence 91%/i)).toBeInTheDocument();
 
     await user.click(screen.getAllByRole("button", { name: /remove relationship/i })[0]);
 

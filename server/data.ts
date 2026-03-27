@@ -131,8 +131,8 @@ export const systems: SystemDetailRecord[] = [
         },
       ],
       edges: [
-        { id: "link-1", sourceId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", targetId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", relationship: "supports", crossSystem: false },
-        { id: "link-2", sourceId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", targetId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", relationship: "analogous_to", crossSystem: true },
+        { id: "link-1", sourceId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", targetId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", relationship: "supports", rationale: null, crossSystem: false, weight: 3, confidence: 0.72 },
+        { id: "link-2", sourceId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", targetId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", relationship: "analogous_to", rationale: null, crossSystem: true, weight: 2, confidence: 0.58 },
       ],
     },
     history: [
@@ -275,7 +275,7 @@ export const systems: SystemDetailRecord[] = [
         },
       ],
       edges: [
-        { id: "link-3", sourceId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", targetId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", relationship: "depends_on", crossSystem: false },
+        { id: "link-3", sourceId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", targetId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", relationship: "depends_on", rationale: null, crossSystem: false, weight: 4, confidence: 0.81 },
       ],
     },
     history: [
@@ -442,6 +442,8 @@ export const nodes: NodeRecord[] = [
         crossSystem: false,
         relationship: "supports",
         rationale: null,
+        weight: 3,
+        confidence: 0.72,
       },
       {
         id: "link-2",
@@ -455,6 +457,8 @@ export const nodes: NodeRecord[] = [
         crossSystem: true,
         relationship: "analogous_to",
         rationale: null,
+        weight: 2,
+        confidence: 0.58,
       },
     ]
   },
@@ -493,6 +497,8 @@ export const nodes: NodeRecord[] = [
         crossSystem: false,
         relationship: "supports",
         rationale: null,
+        weight: 3,
+        confidence: 0.72,
       },
     ]
   },
@@ -531,6 +537,8 @@ export const nodes: NodeRecord[] = [
         crossSystem: false,
         relationship: "depends_on",
         rationale: null,
+        weight: 4,
+        confidence: 0.81,
       },
     ]
   },
@@ -569,6 +577,8 @@ export const nodes: NodeRecord[] = [
         crossSystem: false,
         relationship: "depends_on",
         rationale: null,
+        weight: 4,
+        confidence: 0.81,
       },
     ]
   }
@@ -709,21 +719,30 @@ export const atlas: AtlasSummaryRecord = {
         sourceId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
         targetId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
         relationship: "supports",
+        rationale: null,
         crossSystem: false,
+        weight: 3,
+        confidence: 0.72,
       },
       {
         id: "link-2",
         sourceId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
         targetId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
         relationship: "analogous_to",
+        rationale: null,
         crossSystem: true,
+        weight: 2,
+        confidence: 0.58,
       },
       {
         id: "link-3",
         sourceId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
         targetId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
         relationship: "depends_on",
+        rationale: null,
         crossSystem: false,
+        weight: 4,
+        confidence: 0.81,
       },
     ],
   },

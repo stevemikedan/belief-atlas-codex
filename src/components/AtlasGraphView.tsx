@@ -15,6 +15,19 @@ export function AtlasGraphView({
   return (
     <svg viewBox="0 0 100 100" className="atlas-graph" role="img" aria-label="Belief Atlas graph">
       <rect x="0" y="0" width="100" height="100" rx="4" className="atlas-graph-bg" />
+      <defs>
+        <marker
+          id="atlas-arrow"
+          viewBox="0 0 10 10"
+          refX="9"
+          refY="5"
+          markerWidth="4"
+          markerHeight="4"
+          orient="auto-start-reverse"
+        >
+          <path d="M 0 0 L 10 5 L 0 10 z" className="atlas-edge-arrow" />
+        </marker>
+      </defs>
       {graph.systems.map((system) => {
         const systemNodes = graph.nodes.filter((node) => node.systemId === system.id);
         if (!systemNodes.length) {
@@ -53,6 +66,8 @@ export function AtlasGraphView({
             y1={source.y}
             x2={target.x}
             y2={target.y}
+            markerEnd="url(#atlas-arrow)"
+            strokeWidth={1 + ((edge.weight ?? 1) - 1) * 0.35 + ((edge.confidence ?? 0) * 0.8)}
             className={`atlas-edge ${edge.crossSystem ? "cross-system" : ""} ${active ? "active" : ""}`}
           />
         );

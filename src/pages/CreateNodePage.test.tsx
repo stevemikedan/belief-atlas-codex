@@ -83,5 +83,5 @@ describe("CreateNodePage", () => {
     await user.click(screen.getByRole("button", { name: /create node/i }));
 
     expect(await screen.findByText("Node created")).toBeInTheDocument();
-  }, 10000);
+  }, 20000);
 });

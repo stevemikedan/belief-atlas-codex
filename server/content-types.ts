@@ -134,6 +134,8 @@ export type NodeRecord = {
     crossSystem: boolean;
     relationship: string;
     rationale: string | null;
+    weight: number | null;
+    confidence: number | null;
   }[];
 };
 
@@ -198,7 +200,10 @@ export type AtlasSummaryRecord = {
       sourceId: string;
       targetId: string;
       relationship: string;
+      rationale: string | null;
       crossSystem: boolean;
+      weight: number | null;
+      confidence: number | null;
     }[];
   };
 };
@@ -386,6 +391,8 @@ export type CreateLinkInput = {
     | "geographically_associated_with"
     | "historically_associated_with";
   rationale: string;
+  weight: number | null;
+  confidence: number | null;
 };
 
 export type UpdateLinkInput = {
@@ -405,6 +412,8 @@ export type UpdateLinkInput = {
     | "geographically_associated_with"
     | "historically_associated_with";
   rationale: string;
+  weight: number | null;
+  confidence: number | null;
 };
 
 export type RevisionRecord = {
@@ -492,6 +501,8 @@ export interface ContentService {
       targetNodeId: string;
       relationship: string;
       rationale: string | null;
+      weight: number | null;
+      confidence: number | null;
     };
   }>;
   updateLink(input: UpdateLinkInput, actorUserId: string): Promise<{
@@ -501,6 +512,8 @@ export interface ContentService {
       targetNodeId: string;
       relationship: string;
       rationale: string | null;
+      weight: number | null;
+      confidence: number | null;
     };
   }>;
   deleteLink(linkId: string, sourceNodeId: string, actorUserId: string): Promise<{

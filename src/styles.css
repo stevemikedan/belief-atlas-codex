@@ -356,6 +356,10 @@ h2 {
   stroke-width: 0.7;
 }
 
+.atlas-edge-arrow {
+  fill: rgba(60, 79, 99, 0.45);
+}
+
 .atlas-edge.active {
   stroke: rgba(60, 79, 99, 0.6);
 }

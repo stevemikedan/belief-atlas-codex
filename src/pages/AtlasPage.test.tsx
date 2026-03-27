@@ -94,14 +94,20 @@ describe("AtlasPage", () => {
           sourceId: "node-1",
           targetId: "node-2",
           relationship: "supports",
+          rationale: "Recursive practice reinforces the concept.",
           crossSystem: false,
+          weight: 3,
+          confidence: 0.72,
         },
         {
           id: "edge-2",
           sourceId: "node-1",
           targetId: "node-3",
           relationship: "analogous_to",
+          rationale: "Cross-system analogy under review.",
           crossSystem: true,
+          weight: 2,
+          confidence: 0.58,
         },
       ],
     };
@@ -180,6 +186,9 @@ describe("AtlasPage", () => {
               targetId: "node-4",
               relationship: "critiques",
               crossSystem: true,
+              rationale: "Authored directly from the atlas.",
+              weight: 4,
+              confidence: 0.67,
             },
           ],
         };
@@ -193,10 +202,46 @@ describe("AtlasPage", () => {
                 targetNodeId: "node-4",
                 relationship: "critiques",
                 rationale: "Authored directly from the atlas.",
+                weight: 4,
+                confidence: 0.67,
               },
             },
           }),
           { status: 201, headers: { "Content-Type": "application/json" } },
+        );
+      }
+
+      if (url.endsWith("/api/v1/nodes/node-1/links/edge-2") && init?.method === "PATCH") {
+        graph = {
+          ...graph,
+          edges: graph.edges.map((edge) =>
+            edge.id === "edge-2"
+              ? {
+                  ...edge,
+                  relationship: "critiques",
+                  rationale: "Retuned from atlas editing.",
+                  weight: 5,
+                  confidence: 0.91,
+                }
+              : edge,
+          ),
+        };
+
+        return new Response(
+          JSON.stringify({
+            data: {
+              link: {
+                id: "edge-2",
+                sourceNodeId: "node-1",
+                targetNodeId: "node-3",
+                relationship: "critiques",
+                rationale: "Retuned from atlas editing.",
+                weight: 5,
+                confidence: 0.91,
+              },
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
         );
       }
 
@@ -280,9 +325,27 @@ describe("AtlasPage", () => {
     await user.selectOptions(screen.getByLabelText("Select target node from atlas"), "node-4");
     await user.selectOptions(screen.getByLabelText("Select relationship type from atlas"), "critiques");
     await user.type(screen.getByLabelText("Relationship rationale from atlas"), "Authored directly from the atlas.");
+    await user.type(screen.getByLabelText("Relationship weight from atlas"), "4");
+    await user.type(screen.getByLabelText("Relationship confidence from atlas"), "0.67");
     await user.click(screen.getByRole("button", { name: /create relationship/i }));
 
     expect(await screen.findByText(/2 outgoing visible relationships from this node/i)).toBeInTheDocument();
+    expect(screen.getByText(/weight 4 \| confidence 67%/i)).toBeInTheDocument();
+
+    await user.click(screen.getAllByRole("button", { name: /^edit$/i })[0]);
+    await user.selectOptions(screen.getByLabelText("Edit relationship type for Reciprocity"), "critiques");
+    await user.clear(screen.getByLabelText("Edit rationale for Reciprocity"));
+    await user.type(screen.getByLabelText("Edit rationale for Reciprocity"), "Retuned from atlas editing.");
+    await user.clear(screen.getByLabelText("Edit weight for Reciprocity"));
+    await user.type(screen.getByLabelText("Edit weight for Reciprocity"), "5");
+    await user.clear(screen.getByLabelText("Edit confidence for Reciprocity"));
+    await user.type(screen.getByLabelText("Edit confidence for Reciprocity"), "0.91");
+    await user.click(screen.getByRole("button", { name: /^save$/i }));
+
+    expect(await screen.findByText(/retuned from atlas editing\./i)).toBeInTheDocument();
+    expect(screen.getByText(/weight 5 \| confidence 91%/i)).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText("Filter selected relationships by direction"), "outgoing");
 
     await user.click(screen.getAllByRole("button", { name: /^remove$/i })[0]);
 

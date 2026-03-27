@@ -31,11 +31,15 @@ export function NodeDetailPage() {
   const [relationship, setRelationship] =
     useState<(typeof relationshipOptions)[number]>("supports");
   const [rationale, setRationale] = useState("");
+  const [weight, setWeight] = useState("");
+  const [confidence, setConfidence] = useState("");
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [editingLinkId, setEditingLinkId] = useState<string | null>(null);
   const [editingRelationship, setEditingRelationship] =
     useState<(typeof relationshipOptions)[number]>("supports");
   const [editingRationale, setEditingRationale] = useState("");
+  const [editingWeight, setEditingWeight] = useState("");
+  const [editingConfidence, setEditingConfidence] = useState("");
   const [editError, setEditError] = useState<string | null>(null);
   const [relationshipFilter, setRelationshipFilter] = useState("all");
   const [scopeFilter, setScopeFilter] = useState<"all" | "local" | "cross_system">("all");
@@ -103,10 +107,14 @@ export function NodeDetailPage() {
         targetNodeId: selectedTargetId,
         relationship,
         rationale,
+        weight: weight ? Number(weight) : null,
+        confidence: confidence ? Number(confidence) : null,
       });
       setSearchTerm("");
       setSelectedTargetId("");
       setRationale("");
+      setWeight("");
+      setConfidence("");
       await node.refetch();
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : "Unable to create relationship.");
@@ -127,6 +135,8 @@ export function NodeDetailPage() {
         sourceNodeId: nodeData.id,
         relationship: editingRelationship,
         rationale: editingRationale,
+        weight: editingWeight ? Number(editingWeight) : null,
+        confidence: editingConfidence ? Number(editingConfidence) : null,
       });
       setEditingLinkId(null);
       setEditingRationale("");
@@ -226,6 +236,12 @@ export function NodeDetailPage() {
                   {link.relationship.replace(/_/g, " ")} | {link.type} | {link.systemName}
                 </p>
                 {link.rationale ? <p className="muted">{link.rationale}</p> : null}
+                {link.weight !== null || link.confidence !== null ? (
+                  <p className="muted">
+                    {link.weight !== null ? `Weight ${link.weight}` : "Unweighted"}
+                    {link.confidence !== null ? ` | Confidence ${Math.round(link.confidence * 100)}%` : ""}
+                  </p>
+                ) : null}
                 <div className="hero-actions">
                   <Link className="button button-secondary" to={`/nodes/${link.nodeId}`}>
                     Open node
@@ -252,6 +268,8 @@ export function NodeDetailPage() {
                         setEditingLinkId(link.id);
                         setEditingRelationship(link.relationship as (typeof relationshipOptions)[number]);
                         setEditingRationale(link.rationale ?? "");
+                        setEditingWeight(link.weight === null ? "" : String(link.weight));
+                        setEditingConfidence(link.confidence === null ? "" : String(link.confidence));
                         setEditError(null);
                       }}
                     >
@@ -299,6 +317,29 @@ export function NodeDetailPage() {
                         onChange={(event) => setEditingRationale(event.target.value)}
                       />
                     </label>
+                    <label className="field">
+                      <span>Weight</span>
+                      <input
+                        aria-label={`Weight for ${link.title}`}
+                        type="number"
+                        min={1}
+                        max={5}
+                        value={editingWeight}
+                        onChange={(event) => setEditingWeight(event.target.value)}
+                      />
+                    </label>
+                    <label className="field">
+                      <span>Confidence</span>
+                      <input
+                        aria-label={`Confidence for ${link.title}`}
+                        type="number"
+                        min={0}
+                        max={1}
+                        step="0.01"
+                        value={editingConfidence}
+                        onChange={(event) => setEditingConfidence(event.target.value)}
+                      />
+                    </label>
                     {editError ? <div className="field-error-banner">{editError}</div> : null}
                     <div className="hero-actions">
                       <button
@@ -314,6 +355,8 @@ export function NodeDetailPage() {
                         onClick={() => {
                           setEditingLinkId(null);
                           setEditError(null);
+                          setEditingWeight("");
+                          setEditingConfidence("");
                         }}
                       >
                         Cancel
@@ -380,6 +423,29 @@ export function NodeDetailPage() {
                 rows={3}
                 value={rationale}
                 onChange={(event) => setRationale(event.target.value)}
+              />
+            </label>
+            <label className="field">
+              <span>Weight</span>
+              <input
+                aria-label="Weight"
+                type="number"
+                min={1}
+                max={5}
+                value={weight}
+                onChange={(event) => setWeight(event.target.value)}
+              />
+            </label>
+            <label className="field">
+              <span>Confidence</span>
+              <input
+                aria-label="Confidence"
+                type="number"
+                min={0}
+                max={1}
+                step="0.01"
+                value={confidence}
+                onChange={(event) => setConfidence(event.target.value)}
               />
             </label>
             {submitError ? <div className="field-error-banner">{submitError}</div> : null}

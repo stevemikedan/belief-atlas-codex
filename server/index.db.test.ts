@@ -179,10 +179,14 @@ describeDb("Belief Atlas API database mode", () => {
         targetNodeId: seedIds.nodes.protectedDissent,
         relationship: "critiques",
         rationale: "Testing DB-backed relationship creation.",
+        weight: 4,
+        confidence: 0.68,
       });
 
     expect(createLink.status).toBe(201);
     expect(createLink.body.data.link.rationale).toBe("Testing DB-backed relationship creation.");
+    expect(createLink.body.data.link.weight).toBe(4);
+    expect(createLink.body.data.link.confidence).toBe(0.68);
 
     const updatedLink = await request(app)
       .patch(`/api/v1/nodes/${seedIds.nodes.recursiveSelfhood}/links/${createLink.body.data.link.id}`)
@@ -190,6 +194,8 @@ describeDb("Belief Atlas API database mode", () => {
       .send({
         relationship: "analogous_to",
         rationale: "Adjusted after graph review.",
+        weight: 5,
+        confidence: 0.9,
       });
 
     expect(updatedLink.status).toBe(200);
@@ -210,10 +216,12 @@ describeDb("Belief Atlas API database mode", () => {
     expect(detail.status).toBe(200);
     expect(
       detail.body.data.links.some(
-        (link: { id: string; relationship: string; rationale: string | null }) =>
+        (link: { id: string; relationship: string; rationale: string | null; weight: number | null; confidence: number | null }) =>
           link.id === createLink.body.data.link.id &&
           link.relationship === "analogous_to" &&
-          link.rationale === "Adjusted after graph review.",
+          link.rationale === "Adjusted after graph review." &&
+          link.weight === 5 &&
+          link.confidence === 0.9,
       ),
     ).toBe(true);
   });

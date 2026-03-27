@@ -202,6 +202,8 @@ export const createLinkSchema = z.object({
     "historically_associated_with",
   ]),
   rationale: z.string().trim().max(500),
+  weight: z.number().int().min(1).max(5).nullable().default(null),
+  confidence: z.number().min(0).max(1).nullable().default(null),
 });
 
 export type CreateLinkInput = z.infer<typeof createLinkSchema>;
@@ -224,6 +226,8 @@ export const updateLinkSchema = z.object({
     "historically_associated_with",
   ]),
   rationale: z.string().trim().max(500),
+  weight: z.number().int().min(1).max(5).nullable().default(null),
+  confidence: z.number().min(0).max(1).nullable().default(null),
 });
 
 export type UpdateLinkInput = z.infer<typeof updateLinkSchema>;

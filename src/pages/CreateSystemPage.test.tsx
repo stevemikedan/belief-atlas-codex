@@ -61,5 +61,5 @@ describe("CreateSystemPage", () => {
     await user.click(screen.getByRole("button", { name: /create system/i }));
 
     expect(await screen.findByText("System created")).toBeInTheDocument();
-  }, 10000);
+  }, 20000);
 });

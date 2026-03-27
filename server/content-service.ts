@@ -424,6 +424,8 @@ function createMockContentService(): ContentService {
         crossSystem: source.system.id !== target.system.id,
         relationship: input.relationship,
         rationale: input.rationale || null,
+        weight: input.weight,
+        confidence: input.confidence,
       });
 
       return {
@@ -433,6 +435,8 @@ function createMockContentService(): ContentService {
           targetNodeId: target.id,
           relationship: input.relationship,
           rationale: input.rationale || null,
+          weight: input.weight,
+          confidence: input.confidence,
         },
       };
     },
@@ -449,6 +453,8 @@ function createMockContentService(): ContentService {
 
       existing.relationship = input.relationship;
       existing.rationale = input.rationale || null;
+      existing.weight = input.weight;
+      existing.confidence = input.confidence;
 
       return {
         link: {
@@ -457,6 +463,8 @@ function createMockContentService(): ContentService {
           targetNodeId: existing.nodeId,
           relationship: existing.relationship,
           rationale: existing.rationale,
+          weight: existing.weight,
+          confidence: existing.confidence,
         },
       };
     },
@@ -1238,6 +1246,8 @@ function createDatabaseContentService(): ContentService {
           targetEntityType: "node",
           targetEntityId: input.targetNodeId,
           linkType: input.relationship,
+          weight: input.weight,
+          confidence: input.confidence === null ? null : String(input.confidence),
           rationale: input.rationale || null,
           createdBy: actorUserId,
         })
@@ -1252,6 +1262,8 @@ function createDatabaseContentService(): ContentService {
           targetNodeId: input.targetNodeId,
           relationship: input.relationship,
           rationale: input.rationale || null,
+          weight: input.weight,
+          confidence: input.confidence,
         },
       };
     },
@@ -1273,6 +1285,8 @@ function createDatabaseContentService(): ContentService {
         .update(linksTable)
         .set({
           linkType: input.relationship,
+          weight: input.weight,
+          confidence: input.confidence === null ? null : String(input.confidence),
           rationale: input.rationale || null,
         })
         .where(eq(linksTable.id, input.linkId))
@@ -1282,10 +1296,15 @@ function createDatabaseContentService(): ContentService {
           targetNodeId: linksTable.targetEntityId,
           relationship: linksTable.linkType,
           rationale: linksTable.rationale,
+          weight: linksTable.weight,
+          confidence: linksTable.confidence,
         });
 
       return {
-        link: updated[0],
+        link: {
+          ...updated[0],
+          confidence: updated[0].confidence === null ? null : Number(updated[0].confidence),
+        },
       };
     },
     async deleteLink(linkId: string, sourceNodeId: string) {
@@ -1748,6 +1767,8 @@ function createDatabaseContentService(): ContentService {
             targetId: linksTable.targetEntityId,
             relationship: linksTable.linkType,
             rationale: linksTable.rationale,
+            weight: linksTable.weight,
+            confidence: linksTable.confidence,
           })
           .from(linksTable)
           .where(and(eq(linksTable.sourceEntityType, "node"), eq(linksTable.sourceEntityId, id))),
@@ -1822,6 +1843,8 @@ function createDatabaseContentService(): ContentService {
             crossSystem: (target?.systemId ?? "") !== node.systemId,
             relationship: item.relationship,
             rationale: item.rationale,
+            weight: item.weight,
+            confidence: item.confidence === null ? null : Number(item.confidence),
           };
         }),
       };
@@ -2169,6 +2192,9 @@ function createDatabaseContentService(): ContentService {
             sourceId: linksTable.sourceEntityId,
             targetId: linksTable.targetEntityId,
             relationship: linksTable.linkType,
+            rationale: linksTable.rationale,
+            weight: linksTable.weight,
+            confidence: linksTable.confidence,
           })
           .from(linksTable)
           .orderBy(linksTable.createdAt),
@@ -2197,7 +2223,10 @@ function createDatabaseContentService(): ContentService {
           sourceId: row.sourceId,
           targetId: row.targetId,
           relationship: row.relationship,
+          rationale: row.rationale,
           crossSystem: systemIdByNodeId.get(row.sourceId) !== systemIdByNodeId.get(row.targetId),
+          weight: row.weight,
+          confidence: row.confidence === null ? null : Number(row.confidence),
         })),
       });
 
@@ -2302,7 +2331,10 @@ function buildAtlasGraphFromNodeRecords(records: NodeRecord[]): AtlasSummaryReco
       sourceId: string;
       targetId: string;
       relationship: string;
+      rationale: string | null;
       crossSystem: boolean;
+      weight: number | null;
+      confidence: number | null;
     }
   >();
 
@@ -2323,7 +2355,10 @@ function buildAtlasGraphFromNodeRecords(records: NodeRecord[]): AtlasSummaryReco
         sourceId: node.id,
         targetId: target.id,
         relationship: link.relationship,
+        rationale: link.rationale,
         crossSystem: node.system.id !== target.system.id,
+        weight: link.weight,
+        confidence: link.confidence,
       });
     }
   }
@@ -2363,7 +2398,10 @@ function buildAtlasGraph(input: {
     sourceId: string;
     targetId: string;
     relationship: string;
+    rationale: string | null;
     crossSystem: boolean;
+    weight: number | null;
+    confidence: number | null;
   }[];
 }): AtlasSummaryRecord["graph"] {
   const systemsById = new Map(input.systems.map((system) => [system.id, system]));
@@ -2551,6 +2589,9 @@ async function buildDatabaseScopedAtlasGraph(
       sourceId: linksTable.sourceEntityId,
       targetId: linksTable.targetEntityId,
       relationship: linksTable.linkType,
+      rationale: linksTable.rationale,
+      weight: linksTable.weight,
+      confidence: linksTable.confidence,
     })
     .from(linksTable)
     .where(
@@ -2631,7 +2672,10 @@ async function buildDatabaseScopedAtlasGraph(
         sourceId: edge.sourceId,
         targetId: edge.targetId,
         relationship: edge.relationship,
+        rationale: edge.rationale,
         crossSystem: source?.systemId !== target?.systemId,
+        weight: edge.weight,
+        confidence: edge.confidence === null ? null : Number(edge.confidence),
       };
     }),
   });

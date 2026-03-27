@@ -298,11 +298,15 @@ describe("Belief Atlas API", () => {
         targetNodeId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
         relationship: "influenced_by",
         rationale: "Cross-system comparison",
+        weight: 4,
+        confidence: 0.66,
       });
 
     expect(createResponse.status).toBe(201);
     expect(createResponse.body.data.link.relationship).toBe("influenced_by");
     expect(createResponse.body.data.link.rationale).toBe("Cross-system comparison");
+    expect(createResponse.body.data.link.weight).toBe(4);
+    expect(createResponse.body.data.link.confidence).toBe(0.66);
 
     const detailResponse = await request(createApp()).get(
       "/api/v1/nodes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
@@ -334,20 +338,26 @@ describe("Belief Atlas API", () => {
       .send({
         relationship: "expands_on",
         rationale: "Reframed after editorial review.",
+        weight: 5,
+        confidence: 0.9,
       });
 
     expect(response.status).toBe(200);
     expect(response.body.data.link.relationship).toBe("expands_on");
     expect(response.body.data.link.rationale).toBe("Reframed after editorial review.");
+    expect(response.body.data.link.weight).toBe(5);
+    expect(response.body.data.link.confidence).toBe(0.9);
 
     const detailResponse = await request(createApp()).get("/api/v1/nodes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
     expect(detailResponse.status).toBe(200);
     expect(
       detailResponse.body.data.links.some(
-        (link: { id: string; relationship: string; rationale: string | null }) =>
+        (link: { id: string; relationship: string; rationale: string | null; weight: number | null; confidence: number | null }) =>
           link.id === "link-1" &&
           link.relationship === "expands_on" &&
-          link.rationale === "Reframed after editorial review.",
+          link.rationale === "Reframed after editorial review." &&
+          link.weight === 5 &&
+          link.confidence === 0.9,
       ),
     ).toBe(true);
   });

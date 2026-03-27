@@ -2,7 +2,7 @@ import { FormEvent, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { EmptyState, ErrorState, LoadingState } from "../components/QueryStates";
 import { AtlasGraphView } from "../components/AtlasGraphView";
-import { useAtlas, useCreateLink, useDeleteLink, useMe, useSearch } from "../hooks/useBeliefAtlas";
+import { useAtlas, useCreateLink, useDeleteLink, useMe, useSearch, useUpdateLink } from "../hooks/useBeliefAtlas";
 
 const truthStateOptions = ["all", "canonical", "interpretive", "contested", "comparative"] as const;
 const relationshipOptions = [
@@ -24,6 +24,7 @@ export function AtlasPage() {
   const atlas = useAtlas();
   const me = useMe();
   const createLink = useCreateLink();
+  const updateLink = useUpdateLink();
   const deleteLink = useDeleteLink();
   const [searchParams, setSearchParams] = useSearchParams();
   const [systemFilter, setSystemFilter] = useState(searchParams.get("system") ?? "all");
@@ -37,7 +38,17 @@ export function AtlasPage() {
   const [relationshipType, setRelationshipType] =
     useState<(typeof relationshipOptions)[number]>("supports");
   const [relationshipRationale, setRelationshipRationale] = useState("");
+  const [relationshipWeight, setRelationshipWeight] = useState("");
+  const [relationshipConfidence, setRelationshipConfidence] = useState("");
   const [relationshipError, setRelationshipError] = useState<string | null>(null);
+  const [directionFilter, setDirectionFilter] = useState<"all" | "outgoing" | "incoming">("all");
+  const [editingEdgeId, setEditingEdgeId] = useState<string | null>(null);
+  const [editingRelationshipType, setEditingRelationshipType] =
+    useState<(typeof relationshipOptions)[number]>("supports");
+  const [editingRationale, setEditingRationale] = useState("");
+  const [editingWeight, setEditingWeight] = useState("");
+  const [editingConfidence, setEditingConfidence] = useState("");
+  const [editingError, setEditingError] = useState<string | null>(null);
   const relationshipSearch = useSearch(relationshipSearchTerm);
 
   const graph = atlas.data?.graph;
@@ -113,8 +124,19 @@ export function AtlasPage() {
 
   const selectedNode = filtered?.selectedNode ?? null;
   const availableTargets = relationshipSearch.data?.nodes.filter((node) => node.id !== selectedNode?.id) ?? [];
+  const visibleSelectedEdges = selectedNode
+    ? (filtered?.selectedEdges ?? []).filter((edge) => {
+        if (directionFilter === "outgoing") {
+          return edge.sourceId === selectedNode.id;
+        }
+        if (directionFilter === "incoming") {
+          return edge.targetId === selectedNode.id;
+        }
+        return true;
+      })
+    : [];
   const authorableEdges = selectedNode
-    ? (filtered?.selectedEdges ?? []).filter((edge) => edge.sourceId === selectedNode.id)
+    ? visibleSelectedEdges.filter((edge) => edge.sourceId === selectedNode.id)
     : [];
   const relatedSystems = selectedNode
     ? Array.from(
@@ -192,13 +214,44 @@ export function AtlasPage() {
         targetNodeId,
         relationship: relationshipType,
         rationale: relationshipRationale,
+        weight: relationshipWeight ? Number(relationshipWeight) : null,
+        confidence: relationshipConfidence ? Number(relationshipConfidence) : null,
       });
       setRelationshipSearchTerm("");
       setTargetNodeId("");
       setRelationshipRationale("");
+      setRelationshipWeight("");
+      setRelationshipConfidence("");
       await atlas.refetch();
     } catch (error) {
       setRelationshipError(error instanceof Error ? error.message : "Unable to create relationship.");
+    }
+  }
+
+  async function onUpdateRelationship(event: FormEvent) {
+    event.preventDefault();
+    if (!selectedNode || !editingEdgeId) {
+      return;
+    }
+
+    setEditingError(null);
+
+    try {
+      await updateLink.mutateAsync({
+        linkId: editingEdgeId,
+        sourceNodeId: selectedNode.id,
+        relationship: editingRelationshipType,
+        rationale: editingRationale,
+        weight: editingWeight ? Number(editingWeight) : null,
+        confidence: editingConfidence ? Number(editingConfidence) : null,
+      });
+      setEditingEdgeId(null);
+      setEditingRationale("");
+      setEditingWeight("");
+      setEditingConfidence("");
+      await atlas.refetch();
+    } catch (error) {
+      setEditingError(error instanceof Error ? error.message : "Unable to update relationship.");
     }
   }
 
@@ -385,10 +438,24 @@ export function AtlasPage() {
 
               <div className="stack">
                 <h3>Connected relationships</h3>
-                {filtered?.selectedEdges.length ? (
-                  filtered.selectedEdges.map((edge) => {
+                <label className="field">
+                  <span>Direction</span>
+                  <select
+                    aria-label="Filter selected relationships by direction"
+                    value={directionFilter}
+                    onChange={(event) =>
+                      setDirectionFilter(event.target.value as "all" | "outgoing" | "incoming")
+                    }
+                  >
+                    <option value="all">All directions</option>
+                    <option value="outgoing">Outgoing only</option>
+                    <option value="incoming">Incoming only</option>
+                  </select>
+                </label>
+                {visibleSelectedEdges.length ? (
+                  visibleSelectedEdges.map((edge) => {
                     const otherNode =
-                      filtered.nodes.find(
+                      filtered?.nodes.find(
                         (node) =>
                           node.id ===
                           (edge.sourceId === selectedNode.id ? edge.targetId : edge.sourceId),
@@ -399,11 +466,34 @@ export function AtlasPage() {
                         <strong>{edge.relationship.replace(/_/g, " ")}</strong>
                         <p>
                           {otherNode && otherNode.id !== selectedNode.id
-                            ? `${selectedNode.label} <-> ${otherNode.label}`
+                            ? edge.sourceId === selectedNode.id
+                              ? `Outgoing | ${selectedNode.label} -> ${otherNode.label}`
+                              : `Incoming | ${otherNode.label} -> ${selectedNode.label}`
                             : selectedNode.label}
+                        </p>
+                        {edge.rationale ? <p>{edge.rationale}</p> : null}
+                        <p>
+                          {edge.weight !== null ? `Weight ${edge.weight}` : "Unweighted"}
+                          {edge.confidence !== null ? ` | Confidence ${Math.round(edge.confidence * 100)}%` : ""}
                         </p>
                         <div className="hero-actions">
                           {edge.crossSystem ? <span className="chip">Cross-system</span> : null}
+                          {me.data && edge.sourceId === selectedNode.id ? (
+                            <button
+                              type="button"
+                              className="button button-secondary"
+                              onClick={() => {
+                                setEditingEdgeId(edge.id);
+                                setEditingRelationshipType(edge.relationship as (typeof relationshipOptions)[number]);
+                                setEditingRationale(edge.rationale ?? "");
+                                setEditingWeight(edge.weight === null ? "" : String(edge.weight));
+                                setEditingConfidence(edge.confidence === null ? "" : String(edge.confidence));
+                                setEditingError(null);
+                              }}
+                            >
+                              Edit
+                            </button>
+                          ) : null}
                           {me.data && edge.sourceId === selectedNode.id ? (
                             <button
                               type="button"
@@ -421,6 +511,80 @@ export function AtlasPage() {
                             </button>
                           ) : null}
                         </div>
+                        {editingEdgeId === edge.id ? (
+                          <form className="stack" onSubmit={onUpdateRelationship}>
+                            <label className="field">
+                              <span>Relationship type</span>
+                              <select
+                                aria-label={`Edit relationship type for ${otherNode?.label ?? edge.id}`}
+                                value={editingRelationshipType}
+                                onChange={(event) =>
+                                  setEditingRelationshipType(
+                                    event.target.value as (typeof relationshipOptions)[number],
+                                  )
+                                }
+                              >
+                                {relationshipOptions.map((option) => (
+                                  <option key={option} value={option}>
+                                    {option.replace(/_/g, " ")}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                            <label className="field">
+                              <span>Rationale</span>
+                              <textarea
+                                aria-label={`Edit rationale for ${otherNode?.label ?? edge.id}`}
+                                rows={3}
+                                value={editingRationale}
+                                onChange={(event) => setEditingRationale(event.target.value)}
+                              />
+                            </label>
+                            <label className="field">
+                              <span>Weight</span>
+                              <input
+                                aria-label={`Edit weight for ${otherNode?.label ?? edge.id}`}
+                                type="number"
+                                min={1}
+                                max={5}
+                                value={editingWeight}
+                                onChange={(event) => setEditingWeight(event.target.value)}
+                              />
+                            </label>
+                            <label className="field">
+                              <span>Confidence</span>
+                              <input
+                                aria-label={`Edit confidence for ${otherNode?.label ?? edge.id}`}
+                                type="number"
+                                min={0}
+                                max={1}
+                                step="0.01"
+                                value={editingConfidence}
+                                onChange={(event) => setEditingConfidence(event.target.value)}
+                              />
+                            </label>
+                            {editingError ? <div className="field-error-banner">{editingError}</div> : null}
+                            <div className="hero-actions">
+                              <button
+                                type="submit"
+                                className="button button-primary"
+                                disabled={updateLink.isPending}
+                              >
+                                {updateLink.isPending ? "Saving..." : "Save"}
+                              </button>
+                              <button
+                                type="button"
+                                className="button button-secondary"
+                                onClick={() => {
+                                  setEditingEdgeId(null);
+                                  setEditingError(null);
+                                }}
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </form>
+                        ) : null}
                       </div>
                     );
                   })
@@ -483,6 +647,29 @@ export function AtlasPage() {
                       rows={3}
                       value={relationshipRationale}
                       onChange={(event) => setRelationshipRationale(event.target.value)}
+                    />
+                  </label>
+                  <label className="field">
+                    <span>Weight</span>
+                    <input
+                      aria-label="Relationship weight from atlas"
+                      type="number"
+                      min={1}
+                      max={5}
+                      value={relationshipWeight}
+                      onChange={(event) => setRelationshipWeight(event.target.value)}
+                    />
+                  </label>
+                  <label className="field">
+                    <span>Confidence</span>
+                    <input
+                      aria-label="Relationship confidence from atlas"
+                      type="number"
+                      min={0}
+                      max={1}
+                      step="0.01"
+                      value={relationshipConfidence}
+                      onChange={(event) => setRelationshipConfidence(event.target.value)}
                     />
                   </label>
                   {relationshipError ? <div className="field-error-banner">{relationshipError}</div> : null}
