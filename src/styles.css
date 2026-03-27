@@ -368,6 +368,11 @@ h2 {
   stroke: rgba(60, 79, 99, 0.6);
 }
 
+.atlas-edge.highlighted {
+  stroke: #d98324;
+  stroke-width: 2.2;
+}
+
 .atlas-edge.cross-system {
   stroke-dasharray: 2 2;
 }
@@ -389,6 +394,11 @@ h2 {
 
 .atlas-node-dot.bridge {
   filter: drop-shadow(0 0 0.35rem rgba(47, 127, 109, 0.35));
+}
+
+.atlas-node.highlighted .atlas-node-dot {
+  stroke: #d98324;
+  stroke-width: 1.4;
 }
 
 .atlas-node-dot.canonical {

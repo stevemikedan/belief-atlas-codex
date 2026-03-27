@@ -6,11 +6,15 @@ export function AtlasGraphView({
   selectedNodeId,
   onSelectNode,
   layoutMode,
+  highlightedNodeIds = [],
+  highlightedEdgeIds = [],
 }: {
   graph: AtlasSummary["graph"];
   selectedNodeId: string | null;
   onSelectNode: (nodeId: string) => void;
   layoutMode: "system" | "cluster";
+  highlightedNodeIds?: string[];
+  highlightedEdgeIds?: string[];
 }) {
   const layoutNodes = useMemo(() => {
     const nodesWithCluster = graph.nodes.map((node) => ({
@@ -137,6 +141,7 @@ export function AtlasGraphView({
           selectedNodeId === null ||
           edge.sourceId === selectedNodeId ||
           edge.targetId === selectedNodeId;
+        const highlighted = highlightedEdgeIds.includes(edge.id);
 
         return (
           <line
@@ -147,7 +152,7 @@ export function AtlasGraphView({
             y2={target.y}
             markerEnd="url(#atlas-arrow)"
             strokeWidth={1 + ((edge.weight ?? 1) - 1) * 0.35 + ((edge.confidence ?? 0) * 0.8)}
-            className={`atlas-edge ${edge.crossSystem ? "cross-system" : ""} ${active ? "active" : ""}`}
+            className={`atlas-edge ${edge.crossSystem ? "cross-system" : ""} ${active ? "active" : ""} ${highlighted ? "highlighted" : ""}`}
           />
         );
       })}
@@ -155,7 +160,7 @@ export function AtlasGraphView({
       {layoutNodes.map((node) => (
         <g
           key={node.id}
-          className={`atlas-node ${selectedNodeId === node.id ? "active" : ""}`}
+          className={`atlas-node ${selectedNodeId === node.id ? "active" : ""} ${highlightedNodeIds.includes(node.id) ? "highlighted" : ""}`}
           onClick={() => onSelectNode(node.id)}
           onKeyDown={(event) => {
             if (event.key === "Enter" || event.key === " ") {

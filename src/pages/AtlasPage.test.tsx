@@ -372,6 +372,10 @@ describe("AtlasPage", () => {
       "href",
       "/compare?left=alt-theism&right=civic-pluralism",
     );
+    await user.selectOptions(screen.getByLabelText("Select node to trace path to"), "node-3");
+
+    expect(screen.getByText(/1 hop from Recursive selfhood to Reciprocity\./i)).toBeInTheDocument();
+    expect(within(screen.getByLabelText("Atlas traced path")).getByText(/Recursive selfhood -> Reciprocity/i)).toBeInTheDocument();
 
     await user.type(screen.getByLabelText("Search target nodes from atlas"), "prot");
     await user.selectOptions(screen.getByLabelText("Select target node from atlas"), "node-4");

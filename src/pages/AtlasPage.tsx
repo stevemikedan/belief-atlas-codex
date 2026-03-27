@@ -52,6 +52,7 @@ export function AtlasPage() {
   const [editingWeight, setEditingWeight] = useState("");
   const [editingConfidence, setEditingConfidence] = useState("");
   const [editingError, setEditingError] = useState<string | null>(null);
+  const [pathTargetNodeId, setPathTargetNodeId] = useState("");
   const relationshipSearch = useSearch(relationshipSearchTerm);
 
   const graph = atlas.data?.graph;
@@ -172,6 +173,12 @@ export function AtlasPage() {
         ).values(),
       )
     : [];
+  const traceableTargets = selectedNode
+    ? (filtered?.nodes ?? []).filter((node) => node.id !== selectedNode.id)
+    : [];
+  const tracedPath = selectedNode
+    ? findPathBetweenNodes(filtered?.nodes ?? [], filtered?.edges ?? [], selectedNode.id, pathTargetNodeId)
+    : null;
 
   function syncAtlasParams(next: {
     system?: string;
@@ -448,6 +455,8 @@ export function AtlasPage() {
                 setSelectedNodeId(nodeId);
                 syncAtlasParams({ node: nodeId });
               }}
+              highlightedNodeIds={tracedPath?.nodeIds ?? []}
+              highlightedEdgeIds={tracedPath?.edgeIds ?? []}
             />
           ) : (
             <EmptyState
@@ -664,6 +673,51 @@ export function AtlasPage() {
                 )}
               </div>
 
+              <div className="panel stack">
+                <span className="eyebrow">Path Trace</span>
+                <h3>Trace a route from {selectedNode.label}</h3>
+                <label className="field">
+                  <span>Target node</span>
+                  <select
+                    aria-label="Select node to trace path to"
+                    value={pathTargetNodeId}
+                    onChange={(event) => setPathTargetNodeId(event.target.value)}
+                  >
+                    <option value="">Choose a visible node</option>
+                    {traceableTargets.map((node) => (
+                      <option key={node.id} value={node.id}>
+                        {node.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {pathTargetNodeId ? (
+                  tracedPath ? (
+                    <>
+                      <p>
+                        {tracedPath.edgeIds.length} hop{tracedPath.edgeIds.length === 1 ? "" : "s"} from{" "}
+                        {selectedNode.label} to {tracedPath.targetLabel}.
+                      </p>
+                      <div className="stack" aria-label="Atlas traced path">
+                        {tracedPath.steps.map((step, index) => (
+                          <div key={`${step.edgeId}-${index}`} className="relationship-card">
+                            <strong>
+                              {step.fromLabel} {"->"} {step.toLabel}
+                            </strong>
+                            <p>{step.relationship.replace(/_/g, " ")}</p>
+                            {step.crossSystem ? <span className="chip">Cross-system hop</span> : null}
+                          </div>
+                        ))}
+                      </div>
+                    </>
+                  ) : (
+                    <p>No visible path reaches that node with the current filters.</p>
+                  )
+                ) : (
+                  <p>Choose another visible node to highlight the shortest visible route.</p>
+                )}
+              </div>
+
               {me.data ? (
                 <form className="panel stack" onSubmit={onCreateRelationship}>
                   <span className="eyebrow">Author From Atlas</span>
@@ -803,4 +857,137 @@ export function AtlasPage() {
       </div>
     </section>
   );
+}
+
+function findPathBetweenNodes(
+  nodes: {
+    id: string;
+    label: string;
+  }[],
+  edges: {
+    id: string;
+    sourceId: string;
+    targetId: string;
+    relationship: string;
+    crossSystem: boolean;
+  }[],
+  sourceId: string,
+  targetId: string,
+) {
+  if (!targetId || sourceId === targetId) {
+    return null;
+  }
+
+  const nodeMap = new Map(nodes.map((node) => [node.id, node]));
+  if (!nodeMap.has(sourceId) || !nodeMap.has(targetId)) {
+    return null;
+  }
+
+  const neighbors = new Map<
+    string,
+    {
+      nodeId: string;
+      edgeId: string;
+      relationship: string;
+      crossSystem: boolean;
+    }[]
+  >();
+
+  for (const edge of edges) {
+    const sourceNeighbors = neighbors.get(edge.sourceId) ?? [];
+    sourceNeighbors.push({
+      nodeId: edge.targetId,
+      edgeId: edge.id,
+      relationship: edge.relationship,
+      crossSystem: edge.crossSystem,
+    });
+    neighbors.set(edge.sourceId, sourceNeighbors);
+
+    const targetNeighbors = neighbors.get(edge.targetId) ?? [];
+    targetNeighbors.push({
+      nodeId: edge.sourceId,
+      edgeId: edge.id,
+      relationship: edge.relationship,
+      crossSystem: edge.crossSystem,
+    });
+    neighbors.set(edge.targetId, targetNeighbors);
+  }
+
+  const queue = [sourceId];
+  const visited = new Set(queue);
+  const previous = new Map<
+    string,
+    {
+      fromId: string;
+      edgeId: string;
+      relationship: string;
+      crossSystem: boolean;
+    }
+  >();
+
+  while (queue.length) {
+    const current = queue.shift();
+    if (!current) {
+      break;
+    }
+
+    if (current === targetId) {
+      break;
+    }
+
+    for (const neighbor of neighbors.get(current) ?? []) {
+      if (visited.has(neighbor.nodeId)) {
+        continue;
+      }
+
+      visited.add(neighbor.nodeId);
+      previous.set(neighbor.nodeId, {
+        fromId: current,
+        edgeId: neighbor.edgeId,
+        relationship: neighbor.relationship,
+        crossSystem: neighbor.crossSystem,
+      });
+      queue.push(neighbor.nodeId);
+    }
+  }
+
+  if (!previous.has(targetId)) {
+    return null;
+  }
+
+  const steps: {
+    edgeId: string;
+    fromId: string;
+    fromLabel: string;
+    toId: string;
+    toLabel: string;
+    relationship: string;
+    crossSystem: boolean;
+  }[] = [];
+  let cursor = targetId;
+
+  while (cursor !== sourceId) {
+    const prior = previous.get(cursor);
+    if (!prior) {
+      return null;
+    }
+
+    steps.unshift({
+      edgeId: prior.edgeId,
+      fromId: prior.fromId,
+      fromLabel: nodeMap.get(prior.fromId)?.label ?? prior.fromId,
+      toId: cursor,
+      toLabel: nodeMap.get(cursor)?.label ?? cursor,
+      relationship: prior.relationship,
+      crossSystem: prior.crossSystem,
+    });
+    cursor = prior.fromId;
+  }
+
+  return {
+    nodeIds: [sourceId, ...steps.map((step) => step.toId)],
+    edgeIds: steps.map((step) => step.edgeId),
+    steps,
+    targetLabel: nodeMap.get(targetId)?.label ?? targetId,
+  };
 }
