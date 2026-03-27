@@ -108,6 +108,24 @@ export const api = {
   getFeaturedSystems: () =>
     request<{ systems: SystemSummary[] }>("/api/v1/systems/featured"),
   getSystems: () => request<SystemSummary[]>("/api/v1/systems"),
+  followSystem: (systemId: string) =>
+    mutate<{
+      systemId: string;
+      followers: number;
+      viewerFollowing: true;
+    }>(`/api/v1/systems/${systemId}/follow`, {
+      method: "POST",
+      body: JSON.stringify({}),
+    }),
+  unfollowSystem: (systemId: string) =>
+    mutate<{
+      systemId: string;
+      followers: number;
+      viewerFollowing: false;
+    }>(`/api/v1/systems/${systemId}/follow`, {
+      method: "DELETE",
+      body: JSON.stringify({}),
+    }),
   createSystem: (input: CreateSystemInput) =>
     mutate<{
       system: Pick<SystemSummary, "id" | "slug" | "name">;
@@ -244,6 +262,7 @@ export type SystemDetail = SystemSummary & {
   canonicalSummary: string;
   originStory: string;
   governanceModel: string;
+  viewerFollowing: boolean;
   stats: {
     pages: number;
     nodes: number;

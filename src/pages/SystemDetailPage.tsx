@@ -1,7 +1,7 @@
 import { Link, useParams } from "react-router-dom";
 import { ErrorState, LoadingState } from "../components/QueryStates";
 import { TruthStateBadge } from "../components/TruthStateBadge";
-import { useSystem } from "../hooks/useBeliefAtlas";
+import { useFollowSystem, useMe, useSystem, useUnfollowSystem } from "../hooks/useBeliefAtlas";
 
 const labels: Record<string, string> = {
   overview: "Overview",
@@ -28,6 +28,9 @@ const sectionPaths: Record<string, string> = {
 export function SystemDetailPage({ section }: { section: keyof typeof labels }) {
   const { systemSlug = "" } = useParams();
   const system = useSystem(systemSlug);
+  const me = useMe();
+  const followSystem = useFollowSystem();
+  const unfollowSystem = useUnfollowSystem();
   const data = system.data;
 
   if (system.isLoading) {
@@ -60,6 +63,25 @@ export function SystemDetailPage({ section }: { section: keyof typeof labels }) 
           <TruthStateBadge truthState={data.truthState} />
         </div>
         <p className="lede">{data.canonicalSummary}</p>
+        {me.data ? (
+          <div className="hero-actions">
+            <button
+              type="button"
+              className={data.viewerFollowing ? "button button-secondary" : "button button-primary"}
+              onClick={async () => {
+                if (data.viewerFollowing) {
+                  await unfollowSystem.mutateAsync(data.id);
+                } else {
+                  await followSystem.mutateAsync(data.id);
+                }
+                await system.refetch();
+              }}
+              disabled={followSystem.isPending || unfollowSystem.isPending}
+            >
+              {data.viewerFollowing ? "Following" : "Follow system"}
+            </button>
+          </div>
+        ) : null}
         <div className="stats-row">
           <div><strong>{data.stats.pages}</strong><span>Pages</span></div>
           <div><strong>{data.stats.nodes}</strong><span>Nodes</span></div>

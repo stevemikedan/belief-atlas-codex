@@ -414,6 +414,40 @@ describe("Belief Atlas API", () => {
     expect(detailResponse.body.data.viewerVote).toBe(1);
   });
 
+  it("follows and unfollows a system", async () => {
+    const app = createApp();
+    const registerResponse = await request(app).post("/api/v1/auth/register").send({
+      email: "follower@example.com",
+      password: "strongpass1",
+      handle: "follower",
+      displayName: "Follower",
+    });
+
+    const token = registerResponse.body.data.token;
+    const followResponse = await request(app)
+      .post("/api/v1/systems/11111111-1111-4111-8111-111111111111/follow")
+      .set("x-session-token", token)
+      .send({});
+
+    expect(followResponse.status).toBe(200);
+    expect(followResponse.body.data.viewerFollowing).toBe(true);
+
+    const detailAfterFollow = await request(app)
+      .get("/api/v1/systems/alt-theism")
+      .set("x-session-token", token);
+
+    expect(detailAfterFollow.status).toBe(200);
+    expect(detailAfterFollow.body.data.viewerFollowing).toBe(true);
+
+    const unfollowResponse = await request(app)
+      .delete("/api/v1/systems/11111111-1111-4111-8111-111111111111/follow")
+      .set("x-session-token", token)
+      .send({});
+
+    expect(unfollowResponse.status).toBe(200);
+    expect(unfollowResponse.body.data.viewerFollowing).toBe(false);
+  });
+
   it("registers, logs in, and returns the current session user", async () => {
     const registerResponse = await request(createApp()).post("/api/v1/auth/register").send({
       email: "newuser@example.com",

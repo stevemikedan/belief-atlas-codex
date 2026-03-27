@@ -71,6 +71,38 @@ export const useCreateSystem = () => {
   });
 };
 
+export const useFollowSystem = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: api.followSystem,
+    onSuccess: async (data) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["system"] }),
+        queryClient.invalidateQueries({ queryKey: ["systems"] }),
+        queryClient.invalidateQueries({ queryKey: ["featured-systems"] }),
+        queryClient.invalidateQueries({ queryKey: ["me"] }),
+      ]);
+    },
+  });
+};
+
+export const useUnfollowSystem = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: api.unfollowSystem,
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["system"] }),
+        queryClient.invalidateQueries({ queryKey: ["systems"] }),
+        queryClient.invalidateQueries({ queryKey: ["featured-systems"] }),
+        queryClient.invalidateQueries({ queryKey: ["me"] }),
+      ]);
+    },
+  });
+};
+
 export const useCreatePage = () => {
   const queryClient = useQueryClient();
 
@@ -196,10 +228,11 @@ export const useUpdateReportStatus = () => {
   });
 };
 
-export const useNotifications = () =>
+export const useNotifications = (enabled = true) =>
   useQuery({
     queryKey: ["notifications"],
     queryFn: api.getNotifications,
+    enabled,
   });
 
 export const useMarkNotificationsRead = () => {

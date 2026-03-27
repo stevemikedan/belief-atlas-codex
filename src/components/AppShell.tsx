@@ -1,5 +1,5 @@
 import { NavLink, Outlet } from "react-router-dom";
-import { useMe, useLogout } from "../hooks/useBeliefAtlas";
+import { useMe, useLogout, useNotifications } from "../hooks/useBeliefAtlas";
 
 const navItems = [
   { to: "/", label: "Home" },
@@ -13,6 +13,8 @@ const navItems = [
 export function AppShell() {
   const me = useMe();
   const logout = useLogout();
+  const notifications = useNotifications(Boolean(me.data));
+  const unreadCount = notifications.data?.filter((item) => !item.readAt).length ?? 0;
 
   return (
     <div className="app-shell">
@@ -40,7 +42,7 @@ export function AppShell() {
               Create
             </NavLink>
             <NavLink to="/notifications" className="nav-link">
-              Notifications
+              Notifications{unreadCount ? ` (${unreadCount})` : ""}
             </NavLink>
             <NavLink to="/dashboard" className="nav-link">
               {me.data.profile.displayName}

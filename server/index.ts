@@ -254,8 +254,10 @@ export function createApp() {
     }
   });
 
-  app.get("/api/v1/systems/:slug", (req, res) => {
-    contentService.getSystemBySlug(req.params.slug).then((system) => {
+  app.get("/api/v1/systems/:slug", async (req, res) => {
+    const me = await getOptionalAuthenticatedUser(req, authService);
+
+    contentService.getSystemBySlug(req.params.slug, me?.user.id).then((system) => {
       if (!system) {
         return res
           .status(404)
@@ -264,6 +266,54 @@ export function createApp() {
 
       return res.json({ data: system });
     });
+  });
+
+  app.post("/api/v1/systems/:systemId/follow", async (req, res) => {
+    const me = await getAuthenticatedUser(req, res, authService);
+    if (!me) {
+      return;
+    }
+
+    try {
+      const data = await contentService.followSystem(req.params.systemId, me.user.id);
+      return res.json({ data });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to follow system.";
+      const code = message.includes("not found") ? "NOT_FOUND" : "INTERNAL_ERROR";
+      const status = code === "NOT_FOUND" ? 404 : 500;
+
+      return res.status(status).json({
+        error: {
+          code,
+          message,
+          details: {},
+        },
+      });
+    }
+  });
+
+  app.delete("/api/v1/systems/:systemId/follow", async (req, res) => {
+    const me = await getAuthenticatedUser(req, res, authService);
+    if (!me) {
+      return;
+    }
+
+    try {
+      const data = await contentService.unfollowSystem(req.params.systemId, me.user.id);
+      return res.json({ data });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to unfollow system.";
+      const code = message.includes("not found") ? "NOT_FOUND" : "INTERNAL_ERROR";
+      const status = code === "NOT_FOUND" ? 404 : 500;
+
+      return res.status(status).json({
+        error: {
+          code,
+          message,
+          details: {},
+        },
+      });
+    }
   });
 
   app.get("/api/v1/pages/:slug", (req, res) => {

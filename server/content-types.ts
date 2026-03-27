@@ -23,6 +23,7 @@ export type SystemDetailRecord = SystemSummaryRecord & {
   canonicalSummary: string;
   originStory: string;
   governanceModel: string;
+  viewerFollowing: boolean;
   stats: {
     pages: number;
     nodes: number;
@@ -397,7 +398,17 @@ export interface ContentService {
     score: number;
     viewerVote: -1 | 0 | 1;
   }>;
-  getSystemBySlug(slug: string): Promise<SystemDetailRecord | null>;
+  followSystem(systemId: string, actorUserId: string): Promise<{
+    systemId: string;
+    followers: number;
+    viewerFollowing: true;
+  }>;
+  unfollowSystem(systemId: string, actorUserId: string): Promise<{
+    systemId: string;
+    followers: number;
+    viewerFollowing: false;
+  }>;
+  getSystemBySlug(slug: string, actorUserId?: string | null): Promise<SystemDetailRecord | null>;
   getPageBySlug(slug: string): Promise<PageRecord | null>;
   getNodeById(id: string): Promise<NodeRecord | null>;
   listCommunities(): Promise<CommunitySummaryRecord[]>;

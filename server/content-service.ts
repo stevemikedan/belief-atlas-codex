@@ -57,6 +57,7 @@ function createMockContentService(): ContentService {
     { id: string; parentCommentId: string | null; author: string; body: string }[]
   >();
   const mockPostVotes = new Map<string, Map<string, -1 | 1>>();
+  const mockSystemFollowers = new Map<string, Set<string>>();
 
   return {
     async listSystems() {
@@ -95,6 +96,7 @@ function createMockContentService(): ContentService {
         featuredPages: [],
         featuredNodes: [],
         debates: [],
+        viewerFollowing: false,
         community: {
           slug: `${input.slug}-community`,
           title: `${input.name} Community`,
@@ -383,8 +385,55 @@ function createMockContentService(): ContentService {
         viewerVote: nextVote,
       };
     },
-    async getSystemBySlug(slug) {
-      return systems.find((item) => item.slug === slug) ?? null;
+    async followSystem(systemId, actorUserId) {
+      const system = systems.find((item) => item.id === systemId);
+      if (!system) {
+        throw new Error("System not found.");
+      }
+
+      const followers = mockSystemFollowers.get(systemId) ?? new Set<string>();
+      if (!followers.has(actorUserId)) {
+        followers.add(actorUserId);
+        system.stats.followers += 1;
+      }
+      mockSystemFollowers.set(systemId, followers);
+
+      return {
+        systemId,
+        followers: system.stats.followers,
+        viewerFollowing: true as const,
+      };
+    },
+    async unfollowSystem(systemId, actorUserId) {
+      const system = systems.find((item) => item.id === systemId);
+      if (!system) {
+        throw new Error("System not found.");
+      }
+
+      const followers = mockSystemFollowers.get(systemId) ?? new Set<string>();
+      if (followers.delete(actorUserId)) {
+        system.stats.followers = Math.max(0, system.stats.followers - 1);
+      }
+      mockSystemFollowers.set(systemId, followers);
+
+      return {
+        systemId,
+        followers: system.stats.followers,
+        viewerFollowing: false as const,
+      };
+    },
+    async getSystemBySlug(slug, actorUserId) {
+      const system = systems.find((item) => item.slug === slug) ?? null;
+      if (!system) {
+        return null;
+      }
+
+      return {
+        ...system,
+        viewerFollowing: actorUserId
+          ? (mockSystemFollowers.get(system.id)?.has(actorUserId) ?? false)
+          : false,
+      };
     },
     async getPageBySlug(slug) {
       return pages.find((item) => item.slug === slug) ?? null;
@@ -949,7 +998,66 @@ function createDatabaseContentService(): ContentService {
         notifyUserId: post.authorId === actorUserId ? null : post.authorId,
       };
     },
-    async getSystemBySlug(slug) {
+    async followSystem(systemId: string, actorUserId: string) {
+      const system = await db.query.systems.findFirst({
+        where: eq(systemsTable.id, systemId),
+      });
+
+      if (!system) {
+        throw new Error("System not found.");
+      }
+
+      await db
+        .insert(followsTable)
+        .values({
+          userId: actorUserId,
+          entityType: "system",
+          entityId: systemId,
+        })
+        .onConflictDoNothing();
+
+      const followerCount = await db
+        .select({ total: count(followsTable.id) })
+        .from(followsTable)
+        .where(and(eq(followsTable.entityType, "system"), eq(followsTable.entityId, systemId)));
+
+      return {
+        systemId,
+        followers: followerCount[0]?.total ?? 0,
+        viewerFollowing: true as const,
+      };
+    },
+    async unfollowSystem(systemId: string, actorUserId: string) {
+      const system = await db.query.systems.findFirst({
+        where: eq(systemsTable.id, systemId),
+      });
+
+      if (!system) {
+        throw new Error("System not found.");
+      }
+
+      await db
+        .delete(followsTable)
+        .where(
+          and(
+            eq(followsTable.userId, actorUserId),
+            eq(followsTable.entityType, "system"),
+            eq(followsTable.entityId, systemId),
+          ),
+        );
+
+      const followerCount = await db
+        .select({ total: count(followsTable.id) })
+        .from(followsTable)
+        .where(and(eq(followsTable.entityType, "system"), eq(followsTable.entityId, systemId)));
+
+      return {
+        systemId,
+        followers: followerCount[0]?.total ?? 0,
+        viewerFollowing: false as const,
+      };
+    },
+    async getSystemBySlug(slug, actorUserId) {
       const system = await db.query.systems.findFirst({
         where: eq(systemsTable.slug, slug),
       });
@@ -958,7 +1066,7 @@ function createDatabaseContentService(): ContentService {
         return null;
       }
 
-      const [featuredPages, featuredNodes, community, pageCount, nodeCount, followerCount] =
+      const [featuredPages, featuredNodes, community, pageCount, nodeCount, followerCount, viewerFollow] =
         await Promise.all([
           db
             .select({
@@ -1002,6 +1110,15 @@ function createDatabaseContentService(): ContentService {
             .where(
               and(eq(followsTable.entityType, "system"), eq(followsTable.entityId, system.id)),
             ),
+          actorUserId
+            ? db.query.follows.findFirst({
+                where: and(
+                  eq(followsTable.userId, actorUserId),
+                  eq(followsTable.entityType, "system"),
+                  eq(followsTable.entityId, system.id),
+                ),
+              })
+            : Promise.resolve(undefined),
         ]);
 
       const pageTotal = pageCount[0]?.total ?? 0;
@@ -1031,6 +1148,7 @@ function createDatabaseContentService(): ContentService {
         canonicalSummary: system.canonicalSummary ?? "",
         originStory: system.originStory ?? "",
         governanceModel: system.governanceModel ?? "",
+        viewerFollowing: Boolean(viewerFollow),
         stats: {
           pages: pageTotal,
           nodes: nodeTotal,

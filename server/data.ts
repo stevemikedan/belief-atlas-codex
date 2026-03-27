@@ -20,6 +20,7 @@ export const systems: SystemDetailRecord[] = [
     canonicalSummary: "Alt-Theism treats belief as a layered atlas of practices, claims, and interpretive branches.",
     originStory: "Alt-Theism emerged from attempts to reconcile ritual continuity with a modern, recursive theory of meaning.",
     governanceModel: "founder-stewarded",
+    viewerFollowing: false,
     featuredNodeTitles: ["Recursive selfhood", "Ritual memory", "Comparative ethics"],
     stats: {
       pages: 12,
@@ -61,6 +62,7 @@ export const systems: SystemDetailRecord[] = [
     canonicalSummary: "Civic Pluralism treats shared life as an ongoing negotiation across irreducible differences.",
     originStory: "It grew from attempts to formalize coexistence in multi-belief democratic societies.",
     governanceModel: "editorial council",
+    viewerFollowing: false,
     featuredNodeTitles: ["Reciprocity", "Institutional restraint", "Protected dissent"],
     stats: {
       pages: 9,
