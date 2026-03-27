@@ -45,6 +45,28 @@ export const useLogout = () => {
   });
 };
 
+export const useUpdateProfile = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: api.updateProfile,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["me"] });
+    },
+  });
+};
+
+export const useUpdatePrivacy = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: api.updatePrivacy,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["me"] });
+    },
+  });
+};
+
 export const useFeaturedSystems = () =>
   useQuery({
     queryKey: ["featured-systems"],

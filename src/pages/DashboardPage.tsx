@@ -50,6 +50,12 @@ export function DashboardPage() {
           <Link to="/create/node" className="button button-secondary">
             Create a node
           </Link>
+          <Link to="/settings/profile" className="button button-secondary">
+            Edit profile
+          </Link>
+          <Link to="/settings/privacy" className="button button-secondary">
+            Privacy
+          </Link>
           {me.data.user.platformRole === "admin" ? (
             <Link to="/dashboard/moderation" className="button button-secondary">
               Moderation queue

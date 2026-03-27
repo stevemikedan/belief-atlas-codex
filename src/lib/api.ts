@@ -8,6 +8,8 @@ import type {
   CreateSystemInput,
   LoginInput,
   RegisterInput,
+  UpdatePrivacyInput,
+  UpdateProfileInput,
   UpdateReportStatusInput,
   UpdateNodeInput,
   UpdatePageInput,
@@ -105,6 +107,32 @@ export const api = {
       };
       memberships: { systemId: string; role: string }[];
     }>("/api/v1/me"),
+  updateProfile: (input: UpdateProfileInput) =>
+    mutate<{
+      profile: {
+        handle: string;
+        displayName: string;
+        bio: string | null;
+        allowGeoAffinity: boolean;
+        geoPrecision: string;
+      };
+    }>("/api/v1/me/profile", {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    }),
+  updatePrivacy: (input: UpdatePrivacyInput) =>
+    mutate<{
+      profile: {
+        handle: string;
+        displayName: string;
+        bio: string | null;
+        allowGeoAffinity: boolean;
+        geoPrecision: string;
+      };
+    }>("/api/v1/me/privacy", {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    }),
   getFeaturedSystems: () =>
     request<{ systems: SystemSummary[] }>("/api/v1/systems/featured"),
   getSystems: () => request<SystemSummary[]>("/api/v1/systems"),

@@ -14,6 +14,8 @@ import {
   createLinkSchema,
   updateNodeSchema,
   updatePageSchema,
+  updatePrivacySchema,
+  updateProfileSchema,
   updateReportStatusSchema,
   voteOnPostSchema,
 } from "../src/lib/validation";
@@ -115,6 +117,62 @@ export function createApp() {
     }
 
     return res.json({ data });
+  });
+
+  app.patch("/api/v1/me/profile", async (req, res) => {
+    const me = await getAuthenticatedUser(req, res, authService);
+    if (!me) {
+      return;
+    }
+
+    const parsed = updateProfileSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "Invalid profile payload.",
+          details: parsed.error.flatten(),
+        },
+      });
+    }
+
+    try {
+      const profile = await authService.updateProfile(me.user.id, parsed.data);
+      return res.json({ data: { profile } });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to update profile.";
+      const status = message.includes("taken") ? 409 : message.includes("not found") ? 404 : 500;
+      const code = status === 409 ? "CONFLICT" : status === 404 ? "NOT_FOUND" : "INTERNAL_ERROR";
+      return res.status(status).json({ error: { code, message, details: {} } });
+    }
+  });
+
+  app.patch("/api/v1/me/privacy", async (req, res) => {
+    const me = await getAuthenticatedUser(req, res, authService);
+    if (!me) {
+      return;
+    }
+
+    const parsed = updatePrivacySchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "Invalid privacy payload.",
+          details: parsed.error.flatten(),
+        },
+      });
+    }
+
+    try {
+      const profile = await authService.updatePrivacy(me.user.id, parsed.data);
+      return res.json({ data: { profile } });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to update privacy settings.";
+      const status = message.includes("not found") ? 404 : 500;
+      const code = status === 404 ? "NOT_FOUND" : "INTERNAL_ERROR";
+      return res.status(status).json({ error: { code, message, details: {} } });
+    }
   });
 
   app.get("/api/v1/systems", (_req, res) => {

@@ -482,6 +482,56 @@ describe("Belief Atlas API", () => {
     expect(unfollowResponse.body.data.viewerFollowing).toBe(false);
   });
 
+  it("updates the current profile", async () => {
+    const app = createApp();
+    const registerResponse = await request(app).post("/api/v1/auth/register").send({
+      email: "profileedit@example.com",
+      password: "strongpass1",
+      handle: "profileedit",
+      displayName: "Profile Edit",
+    });
+
+    const token = registerResponse.body.data.token;
+    const updateResponse = await request(app)
+      .patch("/api/v1/me/profile")
+      .set("x-session-token", token)
+      .send({
+        handle: "edited_handle",
+        displayName: "Edited Name",
+        bio: "Short updated bio.",
+      });
+
+    expect(updateResponse.status).toBe(200);
+    expect(updateResponse.body.data.profile.handle).toBe("edited_handle");
+
+    const meResponse = await request(app).get("/api/v1/me").set("x-session-token", token);
+    expect(meResponse.status).toBe(200);
+    expect(meResponse.body.data.profile.displayName).toBe("Edited Name");
+  });
+
+  it("updates privacy settings", async () => {
+    const app = createApp();
+    const registerResponse = await request(app).post("/api/v1/auth/register").send({
+      email: "privacyedit@example.com",
+      password: "strongpass1",
+      handle: "privacyedit",
+      displayName: "Privacy Edit",
+    });
+
+    const token = registerResponse.body.data.token;
+    const updateResponse = await request(app)
+      .patch("/api/v1/me/privacy")
+      .set("x-session-token", token)
+      .send({
+        allowGeoAffinity: true,
+        geoPrecision: "city",
+      });
+
+    expect(updateResponse.status).toBe(200);
+    expect(updateResponse.body.data.profile.allowGeoAffinity).toBe(true);
+    expect(updateResponse.body.data.profile.geoPrecision).toBe("city");
+  });
+
   it("registers, logs in, and returns the current session user", async () => {
     const registerResponse = await request(createApp()).post("/api/v1/auth/register").send({
       email: "newuser@example.com",

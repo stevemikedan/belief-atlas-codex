@@ -58,4 +58,13 @@ export interface AuthService {
   getMe(token: string | null): Promise<MeRecord | null>;
   requireUser(token: string | null): Promise<MeRecord>;
   addMembership(userId: string, systemId: string, role: string): Promise<void>;
+  updateProfile(userId: string, input: {
+    handle: string;
+    displayName: string;
+    bio: string;
+  }): Promise<MeRecord["profile"]>;
+  updatePrivacy(userId: string, input: {
+    allowGeoAffinity: boolean;
+    geoPrecision: string;
+  }): Promise<MeRecord["profile"]>;
 }

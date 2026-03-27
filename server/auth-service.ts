@@ -2,7 +2,12 @@ import { eq } from "drizzle-orm";
 import { createDb } from "../db/client";
 import { loadEnvironment } from "../db/env";
 import { profiles as profilesTable, systemMemberships, users as usersTable } from "../db/schema";
-import type { LoginInput, RegisterInput } from "../src/lib/validation";
+import type {
+  LoginInput,
+  RegisterInput,
+  UpdatePrivacyInput,
+  UpdateProfileInput,
+} from "../src/lib/validation";
 import type {
   AuthService,
   AuthUserRecord,
@@ -151,6 +156,48 @@ function createMockAuthService() {
         mockMembershipStore.set(userId, current);
       }
     },
+    async updateProfile(userId: string, input: UpdateProfileInput) {
+      const duplicate = mockProfiles.find(
+        (profile) => profile.handle === input.handle && profile.userId !== userId,
+      );
+      if (duplicate) {
+        throw new Error("That handle is already taken.");
+      }
+
+      const profile = mockProfiles.find((candidate) => candidate.userId === userId);
+      if (!profile) {
+        throw new Error("Profile not found.");
+      }
+
+      profile.handle = input.handle;
+      profile.displayName = input.displayName;
+      profile.bio = input.bio || null;
+
+      return {
+        handle: profile.handle,
+        displayName: profile.displayName,
+        bio: profile.bio,
+        allowGeoAffinity: profile.allowGeoAffinity,
+        geoPrecision: profile.geoPrecision,
+      };
+    },
+    async updatePrivacy(userId: string, input: UpdatePrivacyInput) {
+      const profile = mockProfiles.find((candidate) => candidate.userId === userId);
+      if (!profile) {
+        throw new Error("Profile not found.");
+      }
+
+      profile.allowGeoAffinity = input.allowGeoAffinity;
+      profile.geoPrecision = input.geoPrecision;
+
+      return {
+        handle: profile.handle,
+        displayName: profile.displayName,
+        bio: profile.bio,
+        allowGeoAffinity: profile.allowGeoAffinity,
+        geoPrecision: profile.geoPrecision,
+      };
+    },
   };
 }
 
@@ -279,6 +326,61 @@ function createDatabaseAuthService() {
     },
     async addMembership(_userId: string, _systemId: string, _role: string) {
       return;
+    },
+    async updateProfile(userId: string, input: UpdateProfileInput) {
+      const duplicate = await db.query.profiles.findFirst({
+        where: eq(profilesTable.handle, input.handle),
+      });
+
+      if (duplicate && duplicate.userId !== userId) {
+        throw new Error("That handle is already taken.");
+      }
+
+      const updated = await db
+        .update(profilesTable)
+        .set({
+          handle: input.handle,
+          displayName: input.displayName,
+          bio: input.bio || null,
+          updatedAt: new Date(),
+        })
+        .where(eq(profilesTable.userId, userId))
+        .returning({
+          handle: profilesTable.handle,
+          displayName: profilesTable.displayName,
+          bio: profilesTable.bio,
+          allowGeoAffinity: profilesTable.allowGeoAffinity,
+          geoPrecision: profilesTable.geoPrecision,
+        });
+
+      if (!updated[0]) {
+        throw new Error("Profile not found.");
+      }
+
+      return updated[0];
+    },
+    async updatePrivacy(userId: string, input: UpdatePrivacyInput) {
+      const updated = await db
+        .update(profilesTable)
+        .set({
+          allowGeoAffinity: input.allowGeoAffinity,
+          geoPrecision: input.geoPrecision,
+          updatedAt: new Date(),
+        })
+        .where(eq(profilesTable.userId, userId))
+        .returning({
+          handle: profilesTable.handle,
+          displayName: profilesTable.displayName,
+          bio: profilesTable.bio,
+          allowGeoAffinity: profilesTable.allowGeoAffinity,
+          geoPrecision: profilesTable.geoPrecision,
+        });
+
+      if (!updated[0]) {
+        throw new Error("Profile not found.");
+      }
+
+      return updated[0];
     },
   };
 }

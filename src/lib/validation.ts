@@ -229,3 +229,23 @@ export const voteOnPostSchema = z.object({
 });
 
 export type VoteOnPostInput = z.infer<typeof voteOnPostSchema>;
+
+export const updateProfileSchema = z.object({
+  handle: z
+    .string()
+    .trim()
+    .min(3)
+    .max(40)
+    .regex(/^[a-z0-9_]+$/),
+  displayName: z.string().trim().min(2).max(80),
+  bio: z.string().trim().max(280),
+});
+
+export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
+
+export const updatePrivacySchema = z.object({
+  allowGeoAffinity: z.boolean(),
+  geoPrecision: z.enum(["country", "region", "city"]),
+});
+
+export type UpdatePrivacyInput = z.infer<typeof updatePrivacySchema>;

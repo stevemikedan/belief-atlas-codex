@@ -1,7 +1,6 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import { AuthGate } from "./components/AuthGate";
 import { AppShell } from "./components/AppShell";
-import { PlaceholderPage } from "./components/PlaceholderPage";
 import { AtlasPage } from "./pages/AtlasPage";
 import { CommunitiesPage } from "./pages/CommunitiesPage";
 import { CommunityDetailPage } from "./pages/CommunityDetailPage";
@@ -20,6 +19,8 @@ import { NodeDetailPage } from "./pages/NodeDetailPage";
 import { NotificationsPage } from "./pages/NotificationsPage";
 import { PageDetailPage } from "./pages/PageDetailPage";
 import { PostDetailPage } from "./pages/PostDetailPage";
+import { PrivacySettingsPage } from "./pages/PrivacySettingsPage";
+import { ProfileSettingsPage } from "./pages/ProfileSettingsPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { SearchPage } from "./pages/SearchPage";
 import { SystemDetailPage } from "./pages/SystemDetailPage";
@@ -133,7 +134,7 @@ export function App() {
           path="/settings/profile"
           element={
             <AuthGate mode="protected">
-              <PlaceholderPage title="Profile Settings" description="Public profile controls and geo-affinity privacy settings go here." />
+              <ProfileSettingsPage />
             </AuthGate>
           }
         />
@@ -141,7 +142,7 @@ export function App() {
           path="/settings/privacy"
           element={
             <AuthGate mode="protected">
-              <PlaceholderPage title="Privacy Settings" description="Privacy controls will align with the geo-signal model from the DB spec." />
+              <PrivacySettingsPage />
             </AuthGate>
           }
         />
