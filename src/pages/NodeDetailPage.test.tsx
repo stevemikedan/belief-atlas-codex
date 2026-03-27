@@ -8,7 +8,18 @@ describe("NodeDetailPage", () => {
   it("creates a relationship from the node detail screen", async () => {
     const user = userEvent.setup();
     let relationships = [
-      { id: "link-1", title: "Ritual memory", type: "practice", relationship: "supports" },
+      {
+        id: "link-1",
+        nodeId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        slug: "ritual-memory",
+        title: "Ritual memory",
+        type: "practice",
+        truthState: "interpretive",
+        systemSlug: "alt-theism",
+        systemName: "Alt-Theism",
+        crossSystem: false,
+        relationship: "supports",
+      },
     ];
 
     global.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -87,8 +98,14 @@ describe("NodeDetailPage", () => {
         relationships = [
           {
             id: "link-2",
+            nodeId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+            slug: "reciprocity",
             title: "Reciprocity",
             type: "principle",
+            truthState: "canonical",
+            systemSlug: "civic-pluralism",
+            systemName: "Civic Pluralism",
+            crossSystem: true,
             relationship: "influenced_by",
           },
           ...relationships,
@@ -137,5 +154,13 @@ describe("NodeDetailPage", () => {
     await user.click(screen.getByRole("button", { name: /add relationship/i }));
 
     expect(await screen.findByText("Reciprocity")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /compare systems/i })).toHaveAttribute(
+      "href",
+      "/compare?left=alt-theism&right=civic-pluralism",
+    );
+    expect(screen.getByRole("link", { name: /open in atlas/i })).toHaveAttribute(
+      "href",
+      "/atlas?system=alt-theism&node=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    );
   });
 });

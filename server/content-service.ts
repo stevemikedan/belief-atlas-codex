@@ -375,8 +375,14 @@ function createMockContentService(): ContentService {
       const linkId = crypto.randomUUID();
       source.links.unshift({
         id: linkId,
+        nodeId: target.id,
+        slug: target.slug,
         title: target.title,
         type: target.nodeType,
+        truthState: target.truthState,
+        systemSlug: target.system.slug,
+        systemName: target.system.name,
+        crossSystem: source.system.id !== target.system.id,
         relationship: input.relationship,
       });
 
@@ -1481,10 +1487,16 @@ function createDatabaseContentService(): ContentService {
         ? await db
             .select({
               id: nodesTable.id,
+              slug: nodesTable.slug,
               title: nodesTable.title,
               type: nodesTable.nodeType,
+              truthState: nodesTable.truthState,
+              systemId: nodesTable.systemId,
+              systemSlug: systemsTable.slug,
+              systemName: systemsTable.name,
             })
             .from(nodesTable)
+            .innerJoin(systemsTable, eq(systemsTable.id, nodesTable.systemId))
             .where(inArray(nodesTable.id, targetNodeIds))
         : [];
 
@@ -1515,8 +1527,14 @@ function createDatabaseContentService(): ContentService {
 
           return {
             id: item.id,
+            nodeId: item.targetId,
+            slug: target?.slug ?? item.targetId,
             title: target?.title ?? item.targetId,
             type: target?.type ?? "node",
+            truthState: target?.truthState ? normalizeTruthState(target.truthState) : "interpretive",
+            systemSlug: target?.systemSlug ?? "",
+            systemName: target?.systemName ?? "",
+            crossSystem: (target?.systemId ?? "") !== node.systemId,
             relationship: item.relationship,
           };
         }),

@@ -98,8 +98,14 @@ export type NodeRecord = {
   revisions: RevisionRecord[];
   links: {
     id: string;
+    nodeId: string;
+    slug: string;
     title: string;
     type: string;
+    truthState: TruthState;
+    systemSlug: string;
+    systemName: string;
+    crossSystem: boolean;
     relationship: string;
   }[];
 };

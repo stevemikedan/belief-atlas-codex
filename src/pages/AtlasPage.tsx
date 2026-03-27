@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import type { AtlasSummary } from "../lib/api";
 import { EmptyState, ErrorState, LoadingState } from "../components/QueryStates";
 import { useAtlas } from "../hooks/useBeliefAtlas";
@@ -8,11 +8,13 @@ const truthStateOptions = ["all", "canonical", "interpretive", "contested", "com
 
 export function AtlasPage() {
   const atlas = useAtlas();
-  const [systemFilter, setSystemFilter] = useState("all");
-  const [truthStateFilter, setTruthStateFilter] =
-    useState<(typeof truthStateOptions)[number]>("all");
-  const [query, setQuery] = useState("");
-  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [systemFilter, setSystemFilter] = useState(searchParams.get("system") ?? "all");
+  const [truthStateFilter, setTruthStateFilter] = useState<(typeof truthStateOptions)[number]>(
+    (searchParams.get("truth") as (typeof truthStateOptions)[number]) ?? "all",
+  );
+  const [query, setQuery] = useState(searchParams.get("q") ?? "");
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(searchParams.get("node"));
 
   const graph = atlas.data?.graph;
 
@@ -118,6 +120,30 @@ export function AtlasPage() {
       )
     : [];
 
+  function syncAtlasParams(next: {
+    system?: string;
+    truth?: string;
+    q?: string;
+    node?: string | null;
+  }) {
+    const params = new URLSearchParams(searchParams);
+
+    if (next.system !== undefined) {
+      next.system === "all" ? params.delete("system") : params.set("system", next.system);
+    }
+    if (next.truth !== undefined) {
+      next.truth === "all" ? params.delete("truth") : params.set("truth", next.truth);
+    }
+    if (next.q !== undefined) {
+      next.q ? params.set("q", next.q) : params.delete("q");
+    }
+    if (next.node !== undefined) {
+      next.node ? params.set("node", next.node) : params.delete("node");
+    }
+
+    setSearchParams(params, { replace: true });
+  }
+
   return (
     <section className="stack-lg">
       <div className="panel stack">
@@ -159,7 +185,11 @@ export function AtlasPage() {
             <input
               aria-label="Search atlas nodes"
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) => {
+                const next = event.target.value;
+                setQuery(next);
+                syncAtlasParams({ q: next });
+              }}
               placeholder="Recursive selfhood, reciprocity, ritual..."
             />
           </label>
@@ -168,7 +198,11 @@ export function AtlasPage() {
             <select
               aria-label="Filter atlas by system"
               value={systemFilter}
-              onChange={(event) => setSystemFilter(event.target.value)}
+              onChange={(event) => {
+                const next = event.target.value;
+                setSystemFilter(next);
+                syncAtlasParams({ system: next });
+              }}
             >
               <option value="all">All systems</option>
               {atlas.data.graph.systems.map((system) => (
@@ -183,9 +217,11 @@ export function AtlasPage() {
             <select
               aria-label="Filter atlas by truth state"
               value={truthStateFilter}
-              onChange={(event) =>
-                setTruthStateFilter(event.target.value as (typeof truthStateOptions)[number])
-              }
+              onChange={(event) => {
+                const next = event.target.value as (typeof truthStateOptions)[number];
+                setTruthStateFilter(next);
+                syncAtlasParams({ truth: next });
+              }}
             >
               {truthStateOptions.map((option) => (
                 <option key={option} value={option}>
@@ -202,9 +238,11 @@ export function AtlasPage() {
               key={system.id}
               type="button"
               className={`system-pill ${systemFilter === system.slug ? "active" : ""}`}
-              onClick={() =>
-                setSystemFilter((current) => (current === system.slug ? "all" : system.slug))
-              }
+              onClick={() => {
+                const next = systemFilter === system.slug ? "all" : system.slug;
+                setSystemFilter(next);
+                syncAtlasParams({ system: next });
+              }}
             >
               <span
                 className="system-pill-swatch"
@@ -234,7 +272,10 @@ export function AtlasPage() {
               nodes={filtered.nodes}
               edges={filtered.edges}
               selectedNodeId={selectedNode?.id ?? null}
-              onSelectNode={setSelectedNodeId}
+              onSelectNode={(nodeId) => {
+                setSelectedNodeId(nodeId);
+                syncAtlasParams({ node: nodeId });
+              }}
             />
           ) : (
             <EmptyState
@@ -249,7 +290,10 @@ export function AtlasPage() {
                 key={node.id}
                 type="button"
                 className={`atlas-node-chip ${selectedNode?.id === node.id ? "active" : ""}`}
-                onClick={() => setSelectedNodeId(node.id)}
+                onClick={() => {
+                  setSelectedNodeId(node.id);
+                  syncAtlasParams({ node: node.id });
+                }}
               >
                 <strong>{node.label}</strong>
                 <span>{`${node.systemName} | ${node.nodeType} | ${node.truthState}`}</span>
@@ -313,6 +357,12 @@ export function AtlasPage() {
 
               <Link className="button button-primary" to={`/nodes/${selectedNode.id}`}>
                 Open node detail
+              </Link>
+              <Link
+                className="button button-secondary"
+                to={`/atlas?system=${selectedNode.systemSlug}&node=${selectedNode.id}`}
+              >
+                Focus in atlas
               </Link>
               {relatedSystems.length ? (
                 <div className="stack">

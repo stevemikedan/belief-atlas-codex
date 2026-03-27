@@ -168,8 +168,30 @@ export const nodes: NodeRecord[] = [
       },
     ],
     links: [
-      { id: "link-1", title: "Ritual memory", type: "practice", relationship: "supports" },
-      { id: "link-2", title: "Reciprocity", type: "principle", relationship: "analogous_to" }
+      {
+        id: "link-1",
+        nodeId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        slug: "ritual-memory",
+        title: "Ritual memory",
+        type: "practice",
+        truthState: "interpretive",
+        systemSlug: "alt-theism",
+        systemName: "Alt-Theism",
+        crossSystem: false,
+        relationship: "supports",
+      },
+      {
+        id: "link-2",
+        nodeId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+        slug: "reciprocity",
+        title: "Reciprocity",
+        type: "principle",
+        truthState: "canonical",
+        systemSlug: "civic-pluralism",
+        systemName: "Civic Pluralism",
+        crossSystem: true,
+        relationship: "analogous_to",
+      }
     ]
   },
   {
@@ -195,7 +217,18 @@ export const nodes: NodeRecord[] = [
       },
     ],
     links: [
-      { id: "link-4", title: "Recursive selfhood", type: "concept", relationship: "supports" }
+      {
+        id: "link-4",
+        nodeId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        slug: "recursive-selfhood",
+        title: "Recursive selfhood",
+        type: "concept",
+        truthState: "canonical",
+        systemSlug: "alt-theism",
+        systemName: "Alt-Theism",
+        crossSystem: false,
+        relationship: "supports",
+      }
     ]
   },
   {
@@ -221,7 +254,18 @@ export const nodes: NodeRecord[] = [
       },
     ],
     links: [
-      { id: "link-3", title: "Protected dissent", type: "claim", relationship: "depends_on" }
+      {
+        id: "link-3",
+        nodeId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+        slug: "protected-dissent",
+        title: "Protected dissent",
+        type: "claim",
+        truthState: "contested",
+        systemSlug: "civic-pluralism",
+        systemName: "Civic Pluralism",
+        crossSystem: false,
+        relationship: "depends_on",
+      }
     ]
   },
   {
@@ -247,7 +291,18 @@ export const nodes: NodeRecord[] = [
       },
     ],
     links: [
-      { id: "link-5", title: "Reciprocity", type: "principle", relationship: "depends_on" }
+      {
+        id: "link-5",
+        nodeId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+        slug: "reciprocity",
+        title: "Reciprocity",
+        type: "principle",
+        truthState: "canonical",
+        systemSlug: "civic-pluralism",
+        systemName: "Civic Pluralism",
+        crossSystem: false,
+        relationship: "depends_on",
+      }
     ]
   }
 ];

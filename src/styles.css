@@ -414,6 +414,22 @@ h2 {
   cursor: pointer;
 }
 
+.relationship-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.relationship-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 1rem;
+  border: 1px solid rgba(29, 36, 48, 0.1);
+  border-radius: 18px;
+  background: rgba(255, 252, 246, 0.8);
+}
+
 .subnav {
   display: flex;
   flex-wrap: wrap;
@@ -501,7 +517,8 @@ h2 {
   }
 
   .atlas-toolbar,
-  .atlas-node-list {
+  .atlas-node-list,
+  .relationship-filters {
     grid-template-columns: 1fr;
   }
 

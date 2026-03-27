@@ -1,8 +1,23 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ErrorState, LoadingState } from "../components/QueryStates";
 import { TruthStateBadge } from "../components/TruthStateBadge";
 import { useCreateLink, useMe, useNode, useSearch } from "../hooks/useBeliefAtlas";
+
+const relationshipOptions = [
+  "supports",
+  "contradicts",
+  "derives_from",
+  "analogous_to",
+  "expands_on",
+  "depends_on",
+  "part_of",
+  "branch_of",
+  "critiques",
+  "influenced_by",
+  "geographically_associated_with",
+  "historically_associated_with",
+] as const;
 
 export function NodeDetailPage() {
   const { nodeId = "" } = useParams();
@@ -11,11 +26,36 @@ export function NodeDetailPage() {
   const createLink = useCreateLink();
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedTargetId, setSelectedTargetId] = useState("");
-  const [relationship, setRelationship] = useState("supports");
+  const [relationship, setRelationship] =
+    useState<(typeof relationshipOptions)[number]>("supports");
   const [rationale, setRationale] = useState("");
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [relationshipFilter, setRelationshipFilter] = useState("all");
+  const [scopeFilter, setScopeFilter] = useState<"all" | "local" | "cross_system">("all");
   const search = useSearch(searchTerm);
   const data = node.data;
+
+  const relationships = useMemo(() => {
+    if (!data) {
+      return [];
+    }
+
+    return data.links.filter((link) => {
+      if (relationshipFilter !== "all" && link.relationship !== relationshipFilter) {
+        return false;
+      }
+
+      if (scopeFilter === "cross_system" && !link.crossSystem) {
+        return false;
+      }
+
+      if (scopeFilter === "local" && link.crossSystem) {
+        return false;
+      }
+
+      return true;
+    });
+  }, [data, relationshipFilter, scopeFilter]);
 
   if (node.isLoading) {
     return (
@@ -36,9 +76,10 @@ export function NodeDetailPage() {
   }
 
   const nodeData = data;
-
-  const availableTargets =
-    search.data?.nodes.filter((candidate) => candidate.id !== nodeData.id) ?? [];
+  const availableTargets = search.data?.nodes.filter((candidate) => candidate.id !== data.id) ?? [];
+  const uniqueRelationshipTypes = Array.from(
+    new Set(nodeData.links.map((link) => link.relationship)),
+  ).sort();
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -53,19 +94,7 @@ export function NodeDetailPage() {
       await createLink.mutateAsync({
         sourceNodeId: nodeData.id,
         targetNodeId: selectedTargetId,
-        relationship: relationship as
-          | "supports"
-          | "contradicts"
-          | "derives_from"
-          | "analogous_to"
-          | "expands_on"
-          | "depends_on"
-          | "part_of"
-          | "branch_of"
-          | "critiques"
-          | "influenced_by"
-          | "geographically_associated_with"
-          | "historically_associated_with",
+        relationship,
         rationale,
       });
       setSearchTerm("");
@@ -95,6 +124,9 @@ export function NodeDetailPage() {
           <Link to={`/nodes/${nodeData.id}/edit`} className="button button-secondary">
             Edit node
           </Link>
+          <Link to={`/atlas?system=${nodeData.system.slug}&node=${nodeData.id}`} className="button button-secondary">
+            Open in atlas
+          </Link>
         </div>
         <p>{nodeData.body}</p>
       </article>
@@ -102,7 +134,7 @@ export function NodeDetailPage() {
       <aside className="stack-lg">
         <section className="panel stack">
           <span className="eyebrow">Revision History</span>
-          {nodeData.revisions.map((revision) => (
+          {data.revisions.map((revision) => (
             <div key={revision.id} className="revision-item">
               <strong>{revision.changeSummary}</strong>
               <span className="muted">
@@ -113,13 +145,80 @@ export function NodeDetailPage() {
         </section>
 
         <section className="panel stack">
-          <span className="eyebrow">Relationships</span>
-          {nodeData.links.map((link) => (
-            <div key={link.id} className="relationship-item">
-              <strong>{link.title}</strong>
-              <span>{link.relationship}</span>
+          <div className="section-heading">
+            <div>
+              <span className="eyebrow">Relationships</span>
+              <h2>Graph connections</h2>
             </div>
-          ))}
+          <span className="chip">{nodeData.links.length} total</span>
+          </div>
+
+          <div className="relationship-filters">
+            <label className="field">
+              <span>Relationship type</span>
+              <select
+                aria-label="Filter relationships by type"
+                value={relationshipFilter}
+                onChange={(event) => setRelationshipFilter(event.target.value)}
+              >
+                <option value="all">All relationship types</option>
+                {uniqueRelationshipTypes.map((type) => (
+                  <option key={type} value={type}>
+                    {type.replace(/_/g, " ")}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span>Scope</span>
+              <select
+                aria-label="Filter relationships by scope"
+                value={scopeFilter}
+                onChange={(event) =>
+                  setScopeFilter(event.target.value as "all" | "local" | "cross_system")
+                }
+              >
+                <option value="all">All relationships</option>
+                <option value="local">Same system only</option>
+                <option value="cross_system">Cross-system only</option>
+              </select>
+            </label>
+          </div>
+
+          {relationships.length ? (
+            relationships.map((link) => (
+              <div key={link.id} className="relationship-card">
+                <div className="card-header">
+                  <strong>{link.title}</strong>
+                  <TruthStateBadge truthState={link.truthState} />
+                </div>
+                <p className="muted">
+                  {link.relationship.replace(/_/g, " ")} | {link.type} | {link.systemName}
+                </p>
+                <div className="hero-actions">
+                  <Link className="button button-secondary" to={`/nodes/${link.nodeId}`}>
+                    Open node
+                  </Link>
+                  <Link
+                    className="button button-secondary"
+                    to={`/atlas?system=${link.systemSlug}&node=${link.nodeId}`}
+                  >
+                    Atlas focus
+                  </Link>
+                  {link.crossSystem ? (
+                    <Link
+                      className="button button-secondary"
+                      to={`/compare?left=${nodeData.system.slug}&right=${link.systemSlug}`}
+                    >
+                      Compare systems
+                    </Link>
+                  ) : null}
+                </div>
+              </div>
+            ))
+          ) : (
+            <p>No relationships match the current filters.</p>
+          )}
         </section>
 
         {me.data ? (
@@ -156,18 +255,15 @@ export function NodeDetailPage() {
               <select
                 aria-label="Relationship"
                 value={relationship}
-                onChange={(event) => setRelationship(event.target.value)}
+                onChange={(event) =>
+                  setRelationship(event.target.value as (typeof relationshipOptions)[number])
+                }
               >
-                <option value="supports">Supports</option>
-                <option value="contradicts">Contradicts</option>
-                <option value="derives_from">Derives From</option>
-                <option value="analogous_to">Analogous To</option>
-                <option value="expands_on">Expands On</option>
-                <option value="depends_on">Depends On</option>
-                <option value="part_of">Part Of</option>
-                <option value="branch_of">Branch Of</option>
-                <option value="critiques">Critiques</option>
-                <option value="influenced_by">Influenced By</option>
+                {relationshipOptions.map((option) => (
+                  <option key={option} value={option}>
+                    {option.replace(/_/g, " ")}
+                  </option>
+                ))}
               </select>
             </label>
             <label className="field">

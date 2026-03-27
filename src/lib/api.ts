@@ -314,8 +314,14 @@ export type SystemSummary = {
 
 export type LinkedItem = {
   id: string;
+  nodeId: string;
+  slug: string;
   title: string;
   type: string;
+  truthState: TruthState;
+  systemSlug: string;
+  systemName: string;
+  crossSystem: boolean;
   relationship: string;
 };
 
