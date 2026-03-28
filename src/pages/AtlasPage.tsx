@@ -30,8 +30,14 @@ const pathConstraintOptions = [
   "contextual",
 ] as const;
 const presetStorageKey = "belief-atlas:saved-views";
+const contradictionPresetStorageKey = "belief-atlas:saved-contradictions";
 
 type SavedAtlasPreset = {
+  name: string;
+  params: string;
+};
+
+type SavedContradictionPreset = {
   name: string;
   params: string;
 };
@@ -109,6 +115,8 @@ export function AtlasPage() {
   );
   const [savedViews, setSavedViews] = useState<SavedAtlasPreset[]>([]);
   const [presetName, setPresetName] = useState("");
+  const [savedContradictionViews, setSavedContradictionViews] = useState<SavedContradictionPreset[]>([]);
+  const [contradictionPresetName, setContradictionPresetName] = useState("");
   const relationshipSearch = useSearch(relationshipSearchTerm);
 
   useEffect(() => {
@@ -149,6 +157,24 @@ export function AtlasPage() {
       setSavedViews(Array.isArray(parsed) ? parsed : []);
     } catch {
       setSavedViews([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+
+    try {
+      const raw = window.localStorage.getItem(contradictionPresetStorageKey);
+      if (!raw) {
+        return;
+      }
+
+      const parsed = JSON.parse(raw) as SavedContradictionPreset[];
+      setSavedContradictionViews(Array.isArray(parsed) ? parsed : []);
+    } catch {
+      setSavedContradictionViews([]);
     }
   }, []);
 
@@ -348,6 +374,7 @@ export function AtlasPage() {
     filtered?.nodes ?? [],
     filtered?.edges ?? [],
   );
+  const contradictionHeat = buildContradictionHeatMap(filtered?.nodes ?? [], filtered?.edges ?? []);
   const shareableUrl =
     typeof window === "undefined"
       ? `/atlas?${searchParams.toString()}`
@@ -429,6 +456,31 @@ export function AtlasPage() {
 
   function applySavedView(paramsString: string) {
     setSearchParams(new URLSearchParams(paramsString), { replace: false });
+  }
+
+  function saveContradictionInvestigation() {
+    const trimmedName = contradictionPresetName.trim();
+    if (
+      !trimmedName ||
+      typeof window === "undefined" ||
+      !selectedNode ||
+      !activeSystemTensionTargetSlug
+    ) {
+      return;
+    }
+
+    const params = new URLSearchParams(searchParams);
+    params.set("node", selectedNode.id);
+    params.set("pathRel", "critical");
+
+    const nextPresets = [
+      { name: trimmedName, params: params.toString() },
+      ...savedContradictionViews.filter((preset) => preset.name !== trimmedName),
+    ].slice(0, 8);
+
+    window.localStorage.setItem(contradictionPresetStorageKey, JSON.stringify(nextPresets));
+    setSavedContradictionViews(nextPresets);
+    setContradictionPresetName("");
   }
 
   async function onCreateRelationship(event: FormEvent) {
@@ -785,6 +837,8 @@ export function AtlasPage() {
               }}
               highlightedNodeIds={tracedPath?.nodeIds ?? []}
               highlightedEdgeIds={tracedPath?.edgeIds ?? []}
+              tensionNodeStrength={contradictionHeat.nodeStrength}
+              tensionEdgeIds={contradictionHeat.edgeIds}
             />
           ) : (
             <EmptyState
@@ -1067,6 +1121,30 @@ export function AtlasPage() {
               </div>
 
               <div className="panel stack">
+                <span className="eyebrow">Contradiction Heatmap</span>
+                <h3>Where tension is concentrated in this view</h3>
+                <p>
+                  {contradictionHeat.edgeIds.length} contradiction or critique edge
+                  {contradictionHeat.edgeIds.length === 1 ? "" : "s"} are currently visible.
+                </p>
+                {contradictionHeat.hottestNodes.length ? (
+                  <div className="stack" aria-label="Atlas contradiction heat ranking">
+                    {contradictionHeat.hottestNodes.map((node) => (
+                      <div key={node.nodeId} className="relationship-card tension-card">
+                        <strong>{node.label}</strong>
+                        <p>
+                          Tension score {node.score} across {node.criticalEdges} contradiction or critique
+                          edge{node.criticalEdges === 1 ? "" : "s"}.
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p>No contradiction heat is visible in the current graph.</p>
+                )}
+              </div>
+
+              <div className="panel stack">
                 <span className="eyebrow">System Contradiction Routes</span>
                 <h3>Trace tension into another system</h3>
                 {visibleOtherSystems.length ? (
@@ -1086,27 +1164,46 @@ export function AtlasPage() {
                       </select>
                     </label>
                     {contradictionRoutes?.shortest ? (
-                      <div className="card-grid two-up" aria-label="Atlas contradiction route comparison">
-                        <article className="card">
-                          <span className="eyebrow">Shortest critical route</span>
-                          <p>
-                            Reaches <strong>{contradictionRoutes.shortest.targetLabel}</strong> in{" "}
-                            {contradictionRoutes.shortest.steps.length} hop
-                            {contradictionRoutes.shortest.steps.length === 1 ? "" : "s"}.
-                          </p>
-                          <p>{contradictionRoutes.shortest.explanation.summary}</p>
-                          <p>{contradictionRoutes.shortest.explanation.constraintSummary}</p>
-                        </article>
-                        <article className="card">
-                          <span className="eyebrow">Strongest critical route</span>
-                          <p>
-                            Reaches <strong>{contradictionRoutes.strongest.targetLabel}</strong> with
-                            route score {contradictionRoutes.strongest.score.toFixed(2)}.
-                          </p>
-                          <p>{contradictionRoutes.strongest.explanation.strengthSummary}</p>
-                          <p>{contradictionRoutes.strongest.explanation.scopeSummary}</p>
-                        </article>
-                      </div>
+                      <>
+                        <div className="card-grid two-up" aria-label="Atlas contradiction route comparison">
+                          <article className="card">
+                            <span className="eyebrow">Shortest critical route</span>
+                            <p>
+                              Reaches <strong>{contradictionRoutes.shortest.targetLabel}</strong> in{" "}
+                              {contradictionRoutes.shortest.steps.length} hop
+                              {contradictionRoutes.shortest.steps.length === 1 ? "" : "s"}.
+                            </p>
+                            <p>{contradictionRoutes.shortest.explanation.summary}</p>
+                            <p>{contradictionRoutes.shortest.explanation.constraintSummary}</p>
+                          </article>
+                          <article className="card">
+                            <span className="eyebrow">Strongest critical route</span>
+                            <p>
+                              Reaches <strong>{contradictionRoutes.strongest.targetLabel}</strong> with
+                              route score {contradictionRoutes.strongest.score.toFixed(2)}.
+                            </p>
+                            <p>{contradictionRoutes.strongest.explanation.strengthSummary}</p>
+                            <p>{contradictionRoutes.strongest.explanation.scopeSummary}</p>
+                          </article>
+                        </div>
+                        <label className="field">
+                          <span>Name investigation</span>
+                          <input
+                            aria-label="Name saved contradiction investigation"
+                            value={contradictionPresetName}
+                            onChange={(event) => setContradictionPresetName(event.target.value)}
+                            placeholder="Alt-Theism vs Civic tension"
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          className="button button-secondary"
+                          onClick={saveContradictionInvestigation}
+                          disabled={!contradictionPresetName.trim()}
+                        >
+                          Save contradiction investigation
+                        </button>
+                      </>
                     ) : (
                       <p>No critical route reaches that system in the current visible graph.</p>
                     )}
@@ -1114,6 +1211,20 @@ export function AtlasPage() {
                 ) : (
                   <p>No other visible systems are available from this node under the current filters.</p>
                 )}
+                {savedContradictionViews.length ? (
+                  <div className="stack" aria-label="Saved contradiction investigations">
+                    {savedContradictionViews.map((preset) => (
+                      <button
+                        key={preset.name}
+                        type="button"
+                        className="button button-secondary atlas-preset-button"
+                        onClick={() => applySavedView(preset.params)}
+                      >
+                        {preset.name}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
               </div>
 
               <div className="panel stack">
@@ -1930,4 +2041,50 @@ function buildSystemTensionSummary(
       };
     })
     .sort((left, right) => right.totalCriticalEdges - left.totalCriticalEdges || left.systemName.localeCompare(right.systemName));
+}
+
+function buildContradictionHeatMap(
+  nodes: {
+    id: string;
+    label: string;
+  }[],
+  edges: {
+    id: string;
+    sourceId: string;
+    targetId: string;
+    relationship: string;
+    crossSystem: boolean;
+  }[],
+) {
+  const criticalRelationships = new Set(["contradicts", "critiques"]);
+  const nodeMap = new Map(nodes.map((node) => [node.id, node]));
+  const nodeStrength: Record<string, number> = {};
+  const edgeIds: string[] = [];
+
+  for (const edge of edges) {
+    if (!criticalRelationships.has(edge.relationship)) {
+      continue;
+    }
+
+    edgeIds.push(edge.id);
+    const edgeStrength = edge.crossSystem ? 2 : 1;
+    nodeStrength[edge.sourceId] = (nodeStrength[edge.sourceId] ?? 0) + edgeStrength;
+    nodeStrength[edge.targetId] = (nodeStrength[edge.targetId] ?? 0) + edgeStrength;
+  }
+
+  const hottestNodes = Object.entries(nodeStrength)
+    .map(([nodeId, score]) => ({
+      nodeId,
+      label: nodeMap.get(nodeId)?.label ?? nodeId,
+      score,
+      criticalEdges: Math.max(1, Math.round(score / 2)),
+    }))
+    .sort((left, right) => right.score - left.score || left.label.localeCompare(right.label))
+    .slice(0, 4);
+
+  return {
+    edgeIds,
+    nodeStrength,
+    hottestNodes,
+  };
 }

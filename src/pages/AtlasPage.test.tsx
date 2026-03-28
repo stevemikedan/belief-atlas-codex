@@ -457,6 +457,12 @@ describe("AtlasPage", () => {
       within(screen.getByLabelText("Atlas tension signals")).getByText(/Outgoing tension \| Reciprocity/i),
     ).toBeInTheDocument();
     expect(
+      within(screen.getByLabelText("Atlas contradiction heat ranking")).getByText(/Recursive selfhood/i),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByLabelText("Atlas contradiction heat ranking")).getByText(/Tension score 4 across 2 contradiction or critique edges\./i),
+    ).toBeInTheDocument();
+    expect(
       within(screen.getByLabelText("Atlas system tensions")).getByText(/Alt-Theism/i),
     ).toBeInTheDocument();
     expect(
@@ -481,6 +487,16 @@ describe("AtlasPage", () => {
         element?.textContent === "Reaches Reciprocity with route score 3.77.",
       ),
     ).toBeInTheDocument();
+    await user.type(
+      screen.getByLabelText("Name saved contradiction investigation"),
+      "Reciprocity tension",
+    );
+    await user.click(screen.getByRole("button", { name: /save contradiction investigation/i }));
+    expect(
+      within(screen.getByLabelText("Saved contradiction investigations")).getByRole("button", {
+        name: "Reciprocity tension",
+      }),
+    ).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /trace only tensions/i }));
     await user.selectOptions(screen.getByLabelText("Select node to trace path to"), "node-3");
@@ -493,6 +509,16 @@ describe("AtlasPage", () => {
     await user.selectOptions(screen.getByLabelText("Filter atlas by edge scope"), "cross-system");
     await user.selectOptions(screen.getByLabelText("Filter atlas by relationship type"), "supports");
     expect(screen.getByText(/No visible relationships for the current filter set\./i)).toBeInTheDocument();
+    await user.click(
+      within(screen.getByLabelText("Saved contradiction investigations")).getByRole("button", {
+        name: "Reciprocity tension",
+      }),
+    );
+    expect(
+      within(screen.getByLabelText("Atlas contradiction route comparison")).getByText((_, element) =>
+        element?.textContent === "Reaches Reciprocity with route score 3.77.",
+      ),
+    ).toBeInTheDocument();
     await user.click(within(screen.getByLabelText("Saved atlas views")).getByRole("button", { name: "Bridge trace" }));
     expect(await screen.findByText(/1 hop from Recursive selfhood to Reciprocity\./i)).toBeInTheDocument();
     expect(screen.getByDisplayValue(/route=strongest/i)).toBeInTheDocument();

@@ -8,6 +8,8 @@ export function AtlasGraphView({
   layoutMode,
   highlightedNodeIds = [],
   highlightedEdgeIds = [],
+  tensionNodeStrength = {},
+  tensionEdgeIds = [],
 }: {
   graph: AtlasSummary["graph"];
   selectedNodeId: string | null;
@@ -15,6 +17,8 @@ export function AtlasGraphView({
   layoutMode: "system" | "cluster";
   highlightedNodeIds?: string[];
   highlightedEdgeIds?: string[];
+  tensionNodeStrength?: Record<string, number>;
+  tensionEdgeIds?: string[];
 }) {
   const layoutNodes = useMemo(() => {
     const nodesWithCluster = graph.nodes.map((node) => ({
@@ -142,6 +146,7 @@ export function AtlasGraphView({
           edge.sourceId === selectedNodeId ||
           edge.targetId === selectedNodeId;
         const highlighted = highlightedEdgeIds.includes(edge.id);
+        const tension = tensionEdgeIds.includes(edge.id);
 
         return (
           <line
@@ -152,7 +157,7 @@ export function AtlasGraphView({
             y2={target.y}
             markerEnd="url(#atlas-arrow)"
             strokeWidth={1 + ((edge.weight ?? 1) - 1) * 0.35 + ((edge.confidence ?? 0) * 0.8)}
-            className={`atlas-edge ${edge.crossSystem ? "cross-system" : ""} ${active ? "active" : ""} ${highlighted ? "highlighted" : ""}`}
+            className={`atlas-edge ${edge.crossSystem ? "cross-system" : ""} ${active ? "active" : ""} ${highlighted ? "highlighted" : ""} ${tension ? "tension" : ""}`}
           />
         );
       })}
@@ -176,7 +181,14 @@ export function AtlasGraphView({
             cx={node.x}
             cy={node.y}
             r={4 + Math.min(node.degree, 4) + Math.min(node.crossSystemDegree, 2)}
-            className={`atlas-node-dot ${node.truthState} ${node.crossSystemDegree > 0 ? "bridge" : ""}`}
+            className={`atlas-node-dot ${node.truthState} ${node.crossSystemDegree > 0 ? "bridge" : ""} ${
+              (tensionNodeStrength[node.id] ?? 0) > 0 ? "tension" : ""
+            }`}
+            style={
+              (tensionNodeStrength[node.id] ?? 0) > 0
+                ? { ["--tension-strength" as string]: String(Math.min(tensionNodeStrength[node.id] ?? 0, 4)) }
+                : undefined
+            }
           />
           <text x={node.x} y={node.y - 7} textAnchor="middle" className="atlas-node-text">
             {node.label}
