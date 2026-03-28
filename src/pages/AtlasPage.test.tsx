@@ -456,6 +456,17 @@ describe("AtlasPage", () => {
     expect(
       within(screen.getByLabelText("Atlas tension signals")).getByText(/Outgoing tension \| Reciprocity/i),
     ).toBeInTheDocument();
+    expect(
+      within(screen.getByLabelText("Atlas system tensions")).getByText(/Alt-Theism/i),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByLabelText("Atlas system tensions")).getByText((_, element) =>
+        element?.textContent === "Top pressure point: Recursive selfhood (2)",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByLabelText("Atlas system tensions")).getByText(/Civic Pluralism/i),
+    ).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /trace only tensions/i }));
     await user.selectOptions(screen.getByLabelText("Select node to trace path to"), "node-3");

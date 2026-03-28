@@ -294,6 +294,11 @@ export function AtlasPage() {
   const tensionSignals = selectedNode
     ? analyzeTensionSignals(selectedNode.id, filtered?.nodes ?? [], filtered?.selectedEdges ?? [], tracedPath)
     : null;
+  const systemTensionSummary = buildSystemTensionSummary(
+    atlas.data.graph.systems,
+    filtered?.nodes ?? [],
+    filtered?.edges ?? [],
+  );
   const shareableUrl =
     typeof window === "undefined"
       ? `/atlas?${searchParams.toString()}`
@@ -676,6 +681,30 @@ export function AtlasPage() {
               {cluster.nodeCount === 1 ? "" : "s"} with average degree {cluster.averageDegree}.
             </p>
           ))}
+        </article>
+        <article className="card">
+          <span className="eyebrow">System Tensions</span>
+          {systemTensionSummary.length ? (
+            <div className="stack" aria-label="Atlas system tensions">
+              {systemTensionSummary.map((system) => (
+                <div key={system.systemId} className="relationship-card tension-card">
+                  <strong>{system.systemName}</strong>
+                  <p>
+                    {system.totalCriticalEdges} visible contradiction or critique
+                    {system.totalCriticalEdges === 1 ? "" : "s"}.
+                  </p>
+                  <p>
+                    Cross-system {system.crossSystemCriticalEdges} | Internal {system.internalCriticalEdges}
+                  </p>
+                  <p>
+                    Top pressure point: <strong>{system.topPressuredNodeLabel}</strong> ({system.topPressuredNodeCount})
+                  </p>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p>No visible contradiction or critique edges are active in this view.</p>
+          )}
         </article>
       </div>
 
@@ -1662,4 +1691,110 @@ function analyzeTensionSignals(
     contestedTargets,
     routeTension,
   };
+}
+
+function buildSystemTensionSummary(
+  systems: {
+    id: string;
+    slug: string;
+    name: string;
+  }[],
+  nodes: {
+    id: string;
+    label: string;
+    systemId: string;
+  }[],
+  edges: {
+    sourceId: string;
+    targetId: string;
+    relationship: string;
+    crossSystem: boolean;
+  }[],
+) {
+  const criticalRelationships = new Set(["contradicts", "critiques"]);
+  const nodeMap = new Map(nodes.map((node) => [node.id, node]));
+  const systemMap = new Map(systems.map((system) => [system.id, system]));
+  const summaries = new Map<
+    string,
+    {
+      systemId: string;
+      systemSlug: string;
+      systemName: string;
+      totalCriticalEdges: number;
+      internalCriticalEdges: number;
+      crossSystemCriticalEdges: number;
+      nodePressure: Map<string, { label: string; count: number }>;
+    }
+  >();
+
+  for (const edge of edges) {
+    if (!criticalRelationships.has(edge.relationship)) {
+      continue;
+    }
+
+    const sourceNode = nodeMap.get(edge.sourceId);
+    const targetNode = nodeMap.get(edge.targetId);
+    if (!sourceNode || !targetNode) {
+      continue;
+    }
+
+    const touchedSystems = Array.from(new Set([sourceNode.systemId, targetNode.systemId]));
+    for (const systemId of touchedSystems) {
+      const system = systemMap.get(systemId);
+      if (!system) {
+        continue;
+      }
+
+      const existing =
+        summaries.get(systemId) ??
+        {
+          systemId: system.id,
+          systemSlug: system.slug,
+          systemName: system.name,
+          totalCriticalEdges: 0,
+          internalCriticalEdges: 0,
+          crossSystemCriticalEdges: 0,
+          nodePressure: new Map<string, { label: string; count: number }>(),
+        };
+
+      existing.totalCriticalEdges += 1;
+      if (edge.crossSystem) {
+        existing.crossSystemCriticalEdges += 1;
+      } else {
+        existing.internalCriticalEdges += 1;
+      }
+
+      for (const node of [sourceNode, targetNode]) {
+        if (node.systemId !== systemId) {
+          continue;
+        }
+
+        const current = existing.nodePressure.get(node.id) ?? { label: node.label, count: 0 };
+        current.count += 1;
+        existing.nodePressure.set(node.id, current);
+      }
+
+      summaries.set(systemId, existing);
+    }
+  }
+
+  return Array.from(summaries.values())
+    .map((summary) => {
+      const topPressuredNode =
+        Array.from(summary.nodePressure.entries())
+          .sort((left, right) => right[1].count - left[1].count || left[1].label.localeCompare(right[1].label))[0]?.[1] ??
+        { label: "No node", count: 0 };
+
+      return {
+        systemId: summary.systemId,
+        systemSlug: summary.systemSlug,
+        systemName: summary.systemName,
+        totalCriticalEdges: summary.totalCriticalEdges,
+        internalCriticalEdges: summary.internalCriticalEdges,
+        crossSystemCriticalEdges: summary.crossSystemCriticalEdges,
+        topPressuredNodeLabel: topPressuredNode.label,
+        topPressuredNodeCount: topPressuredNode.count,
+      };
+    })
+    .sort((left, right) => right.totalCriticalEdges - left.totalCriticalEdges || left.systemName.localeCompare(right.systemName));
 }
