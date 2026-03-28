@@ -36,6 +36,31 @@ type SavedAtlasPreset = {
   params: string;
 };
 
+type AtlasPathResult = {
+  nodeIds: string[];
+  edgeIds: string[];
+  steps: {
+    edgeId: string;
+    fromId: string;
+    fromLabel: string;
+    toId: string;
+    toLabel: string;
+    relationship: string;
+    crossSystem: boolean;
+    weight: number | null;
+    confidence: number | null;
+  }[];
+  score: number;
+  explanation: {
+    summary: string;
+    strengthSummary: string;
+    scopeSummary: string;
+    constraintSummary: string;
+    reading: string[];
+  };
+  targetLabel: string;
+};
+
 export function AtlasPage() {
   const atlas = useAtlas();
   const me = useMe();
@@ -69,6 +94,7 @@ export function AtlasPage() {
   const [editingConfidence, setEditingConfidence] = useState("");
   const [editingError, setEditingError] = useState<string | null>(null);
   const [pathTargetNodeId, setPathTargetNodeId] = useState("");
+  const [systemTensionTargetSlug, setSystemTensionTargetSlug] = useState("");
   const [edgeTypeFilter, setEdgeTypeFilter] = useState(searchParams.get("edgeType") ?? "all");
   const [edgeScopeFilter, setEdgeScopeFilter] = useState<"all" | "cross-system" | "internal">(
     (searchParams.get("edgeScope") as "all" | "cross-system" | "internal") ?? "all",
@@ -294,6 +320,29 @@ export function AtlasPage() {
   const tensionSignals = selectedNode
     ? analyzeTensionSignals(selectedNode.id, filtered?.nodes ?? [], filtered?.selectedEdges ?? [], tracedPath)
     : null;
+  const visibleOtherSystems = selectedNode
+    ? Array.from(
+        new Map(
+          (filtered?.nodes ?? [])
+            .filter((node) => node.systemSlug !== selectedNode.systemSlug)
+            .map((node) => [node.systemSlug, { slug: node.systemSlug, name: node.systemName }] as const),
+        ).values(),
+      )
+    : [];
+  const activeSystemTensionTargetSlug =
+    systemTensionTargetSlug &&
+    visibleOtherSystems.some((system) => system.slug === systemTensionTargetSlug)
+      ? systemTensionTargetSlug
+      : visibleOtherSystems[0]?.slug ?? "";
+  const contradictionRoutes =
+    selectedNode && activeSystemTensionTargetSlug
+      ? findBestSystemContradictionRoutes(
+          filtered?.nodes ?? [],
+          filtered?.edges ?? [],
+          selectedNode.id,
+          activeSystemTensionTargetSlug,
+        )
+      : null;
   const systemTensionSummary = buildSystemTensionSummary(
     atlas.data.graph.systems,
     filtered?.nodes ?? [],
@@ -1018,6 +1067,56 @@ export function AtlasPage() {
               </div>
 
               <div className="panel stack">
+                <span className="eyebrow">System Contradiction Routes</span>
+                <h3>Trace tension into another system</h3>
+                {visibleOtherSystems.length ? (
+                  <>
+                    <label className="field">
+                      <span>Target system</span>
+                      <select
+                        aria-label="Select system to trace contradiction routes into"
+                        value={activeSystemTensionTargetSlug}
+                        onChange={(event) => setSystemTensionTargetSlug(event.target.value)}
+                      >
+                        {visibleOtherSystems.map((system) => (
+                          <option key={system.slug} value={system.slug}>
+                            {system.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    {contradictionRoutes?.shortest ? (
+                      <div className="card-grid two-up" aria-label="Atlas contradiction route comparison">
+                        <article className="card">
+                          <span className="eyebrow">Shortest critical route</span>
+                          <p>
+                            Reaches <strong>{contradictionRoutes.shortest.targetLabel}</strong> in{" "}
+                            {contradictionRoutes.shortest.steps.length} hop
+                            {contradictionRoutes.shortest.steps.length === 1 ? "" : "s"}.
+                          </p>
+                          <p>{contradictionRoutes.shortest.explanation.summary}</p>
+                          <p>{contradictionRoutes.shortest.explanation.constraintSummary}</p>
+                        </article>
+                        <article className="card">
+                          <span className="eyebrow">Strongest critical route</span>
+                          <p>
+                            Reaches <strong>{contradictionRoutes.strongest.targetLabel}</strong> with
+                            route score {contradictionRoutes.strongest.score.toFixed(2)}.
+                          </p>
+                          <p>{contradictionRoutes.strongest.explanation.strengthSummary}</p>
+                          <p>{contradictionRoutes.strongest.explanation.scopeSummary}</p>
+                        </article>
+                      </div>
+                    ) : (
+                      <p>No critical route reaches that system in the current visible graph.</p>
+                    )}
+                  </>
+                ) : (
+                  <p>No other visible systems are available from this node under the current filters.</p>
+                )}
+              </div>
+
+              <div className="panel stack">
                 <span className="eyebrow">Path Trace</span>
                 <h3>Trace a route from {selectedNode.label}</h3>
                 <label className="field">
@@ -1333,7 +1432,7 @@ function findPathBetweenNodes(
   targetId: string,
   routeMode: "shortest" | "strongest",
   pathConstraint: (typeof pathConstraintOptions)[number],
-) {
+): AtlasPathResult | null {
   if (!targetId || sourceId === targetId) {
     return null;
   }
@@ -1498,6 +1597,40 @@ function findPathBetweenNodes(
           ),
     explanation: buildPathExplanation(steps, nodeMap, sourceId, targetId, pathConstraint),
     targetLabel: nodeMap.get(targetId)?.label ?? targetId,
+  };
+}
+
+function findBestSystemContradictionRoutes(
+  nodes: {
+    id: string;
+    label: string;
+    systemSlug: string;
+  }[],
+  edges: {
+    id: string;
+    sourceId: string;
+    targetId: string;
+    relationship: string;
+    crossSystem: boolean;
+    weight: number | null;
+    confidence: number | null;
+  }[],
+  sourceId: string,
+  targetSystemSlug: string,
+) {
+  const targetNodes = nodes.filter((node) => node.systemSlug === targetSystemSlug && node.id !== sourceId);
+  const shortestCandidates = targetNodes
+    .map((node) => findPathBetweenNodes(nodes, edges, sourceId, node.id, "shortest", "critical"))
+    .filter((path): path is AtlasPathResult => path !== null)
+    .sort((left, right) => left.steps.length - right.steps.length || left.targetLabel.localeCompare(right.targetLabel));
+  const strongestCandidates = targetNodes
+    .map((node) => findPathBetweenNodes(nodes, edges, sourceId, node.id, "strongest", "critical"))
+    .filter((path): path is AtlasPathResult => path !== null)
+    .sort((left, right) => right.score - left.score || left.targetLabel.localeCompare(right.targetLabel));
+
+  return {
+    shortest: shortestCandidates[0] ?? null,
+    strongest: strongestCandidates[0] ?? null,
   };
 }
 

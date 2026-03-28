@@ -467,10 +467,24 @@ describe("AtlasPage", () => {
     expect(
       within(screen.getByLabelText("Atlas system tensions")).getByText(/Civic Pluralism/i),
     ).toBeInTheDocument();
+    await user.selectOptions(
+      screen.getByLabelText("Select system to trace contradiction routes into"),
+      "civic-pluralism",
+    );
+    expect(
+      within(screen.getByLabelText("Atlas contradiction route comparison")).getByText((_, element) =>
+        element?.textContent === "Reaches Protected dissent in 1 hop.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByLabelText("Atlas contradiction route comparison")).getByText((_, element) =>
+        element?.textContent === "Reaches Reciprocity with route score 3.77.",
+      ),
+    ).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /trace only tensions/i }));
     await user.selectOptions(screen.getByLabelText("Select node to trace path to"), "node-3");
-    expect(screen.getByText(/Route hops were limited to critical relationships\./i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Route hops were limited to critical relationships\./i).length).toBeGreaterThan(0);
     expect(
       screen.getByText(/The active route contains 1 contradiction or critique hop/i),
     ).toBeInTheDocument();
