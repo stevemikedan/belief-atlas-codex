@@ -450,8 +450,19 @@ describe("AtlasPage", () => {
     await user.type(screen.getByLabelText("Edit confidence for Reciprocity"), "0.91");
     await user.click(screen.getByRole("button", { name: /^save$/i }));
 
-    expect(await screen.findByText(/retuned from atlas editing\./i)).toBeInTheDocument();
+    expect((await screen.findAllByText(/retuned from atlas editing\./i)).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/weight 5 \| confidence 91%/i).length).toBeGreaterThan(0);
+    expect(screen.getByText(/2 direct contradiction or critiques are visible for this node\./i)).toBeInTheDocument();
+    expect(
+      within(screen.getByLabelText("Atlas tension signals")).getByText(/Outgoing tension \| Reciprocity/i),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /trace only tensions/i }));
+    await user.selectOptions(screen.getByLabelText("Select node to trace path to"), "node-3");
+    expect(screen.getByText(/Route hops were limited to critical relationships\./i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/The active route contains 1 contradiction or critique hop/i),
+    ).toBeInTheDocument();
 
     await user.selectOptions(screen.getByLabelText("Filter selected relationships by direction"), "outgoing");
     await user.selectOptions(screen.getByLabelText("Filter atlas by edge scope"), "cross-system");

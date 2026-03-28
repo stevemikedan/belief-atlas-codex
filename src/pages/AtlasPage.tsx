@@ -291,6 +291,9 @@ export function AtlasPage() {
         pathConstraint,
       )
     : null;
+  const tensionSignals = selectedNode
+    ? analyzeTensionSignals(selectedNode.id, filtered?.nodes ?? [], filtered?.selectedEdges ?? [], tracedPath)
+    : null;
   const shareableUrl =
     typeof window === "undefined"
       ? `/atlas?${searchParams.toString()}`
@@ -921,6 +924,71 @@ export function AtlasPage() {
               </div>
 
               <div className="panel stack">
+                <span className="eyebrow">Tension Signals</span>
+                <h3>Where this node runs into resistance</h3>
+                {tensionSignals?.criticalEdges.length ? (
+                  <>
+                    <p>
+                      {tensionSignals.criticalEdges.length} direct contradiction or critique
+                      {tensionSignals.criticalEdges.length === 1 ? "" : "s"}{" "}
+                      {tensionSignals.criticalEdges.length === 1 ? "is" : "are"} visible for this node.
+                    </p>
+                    <div className="stack" aria-label="Atlas tension signals">
+                      {tensionSignals.criticalEdges.map((signal) => (
+                        <div key={signal.edgeId} className="relationship-card tension-card">
+                          <strong>
+                            {signal.directionLabel} | {signal.otherLabel}
+                          </strong>
+                          <p>{signal.relationship.replace(/_/g, " ")}</p>
+                          <p>{signal.summary}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <p>No direct contradiction or critique edges are visible for this node.</p>
+                )}
+                {tensionSignals?.contestedTargets.length ? (
+                  <div className="stack">
+                    <h3>Contested targets</h3>
+                    {tensionSignals.contestedTargets.map((target) => (
+                      <p key={target.nodeId}>
+                        <strong>{target.label}</strong> is both supported and challenged from this node.
+                      </p>
+                    ))}
+                  </div>
+                ) : null}
+                {tensionSignals?.routeTension ? (
+                  <div className="stack">
+                    <h3>Route tension</h3>
+                    <p>{tensionSignals.routeTension}</p>
+                  </div>
+                ) : null}
+                <div className="hero-actions">
+                  <button
+                    type="button"
+                    className="button button-secondary"
+                    onClick={() => {
+                      setPathConstraint("critical");
+                      syncAtlasParams({ pathRel: "critical" });
+                    }}
+                  >
+                    Trace only tensions
+                  </button>
+                  <button
+                    type="button"
+                    className="button button-secondary"
+                    onClick={() => {
+                      setEdgeTypeFilter("all");
+                      syncAtlasParams({ edgeType: "all" });
+                    }}
+                  >
+                    Clear edge filter
+                  </button>
+                </div>
+              </div>
+
+              <div className="panel stack">
                 <span className="eyebrow">Path Trace</span>
                 <h3>Trace a route from {selectedNode.label}</h3>
                 <label className="field">
@@ -1512,5 +1580,86 @@ function buildPathExplanation(
     scopeSummary,
     constraintSummary,
     reading,
+  };
+}
+
+function analyzeTensionSignals(
+  selectedNodeId: string,
+  nodes: { id: string; label: string }[],
+  selectedEdges: {
+    id: string;
+    sourceId: string;
+    targetId: string;
+    relationship: string;
+    rationale: string | null;
+    crossSystem: boolean;
+  }[],
+  tracedPath: {
+    steps: {
+      fromLabel: string;
+      toLabel: string;
+      relationship: string;
+    }[];
+  } | null,
+) {
+  const nodeMap = new Map(nodes.map((node) => [node.id, node]));
+  const criticalEdges = selectedEdges
+    .filter((edge) => ["contradicts", "critiques"].includes(edge.relationship))
+    .map((edge) => {
+      const otherId = edge.sourceId === selectedNodeId ? edge.targetId : edge.sourceId;
+      const otherLabel = nodeMap.get(otherId)?.label ?? otherId;
+      const outgoing = edge.sourceId === selectedNodeId;
+
+      return {
+        edgeId: edge.id,
+        otherLabel,
+        relationship: edge.relationship,
+        directionLabel: outgoing ? "Outgoing tension" : "Incoming tension",
+        summary:
+          edge.rationale ??
+          (outgoing
+            ? `This node directly challenges ${otherLabel}.`
+            : `${otherLabel} directly challenges this node.`),
+      };
+    });
+
+  const edgesByTarget = new Map<string, Set<string>>();
+  for (const edge of selectedEdges) {
+    const otherId = edge.sourceId === selectedNodeId ? edge.targetId : edge.sourceId;
+    const current = edgesByTarget.get(otherId) ?? new Set<string>();
+    current.add(edge.relationship);
+    edgesByTarget.set(otherId, current);
+  }
+
+  const contestedTargets = Array.from(edgesByTarget.entries())
+    .filter(([, relationships]) => {
+      const hasAffirming = Array.from(relationships).some((relationship) =>
+        ["supports", "derives_from", "expands_on", "depends_on", "part_of", "branch_of"].includes(
+          relationship,
+        ),
+      );
+      const hasCritical = Array.from(relationships).some((relationship) =>
+        ["contradicts", "critiques"].includes(relationship),
+      );
+
+      return hasAffirming && hasCritical;
+    })
+    .map(([nodeId]) => ({
+      nodeId,
+      label: nodeMap.get(nodeId)?.label ?? nodeId,
+    }));
+
+  const criticalStepCount =
+    tracedPath?.steps.filter((step) => ["contradicts", "critiques"].includes(step.relationship))
+      .length ?? 0;
+  const routeTension =
+    criticalStepCount > 0
+      ? `The active route contains ${criticalStepCount} contradiction or critique hop${criticalStepCount === 1 ? "" : "s"}, so the bridge depends on explicit tension rather than pure agreement.`
+      : null;
+
+  return {
+    criticalEdges,
+    contestedTargets,
+    routeTension,
   };
 }
