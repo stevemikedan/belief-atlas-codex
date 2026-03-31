@@ -4,14 +4,12 @@ import { TruthStateBadge } from "./TruthStateBadge";
 
 export function SystemCard({ system }: { system: SystemSummary }) {
   return (
-    <article className="card">
+    <Link to={`/systems/${system.slug}`} className="card interactive-card">
       <div className="card-header">
         <span className="eyebrow">{system.systemType}</span>
         <TruthStateBadge truthState={system.truthState} />
       </div>
-      <h3>
-        <Link to={`/systems/${system.slug}`}>{system.name}</Link>
-      </h3>
+      <h3>{system.name}</h3>
       <p className="muted">{system.subtitle}</p>
       <p>{system.description}</p>
       <div className="chip-row">
@@ -21,21 +19,19 @@ export function SystemCard({ system }: { system: SystemSummary }) {
           </span>
         ))}
       </div>
-    </article>
+    </Link>
   );
 }
 
 export function CommunityCard({ community }: { community: CommunitySummary }) {
   return (
-    <article className="card">
+    <Link to={`/communities/${community.slug}`} className="card interactive-card">
       <div className="card-header">
         <span className="eyebrow">{community.scope}</span>
         <span className="stat">{community.postCount} posts</span>
       </div>
-      <h3>
-        <Link to={`/communities/${community.slug}`}>{community.title}</Link>
-      </h3>
+      <h3>{community.title}</h3>
       <p>{community.description}</p>
-    </article>
+    </Link>
   );
 }
